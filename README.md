@@ -1,0 +1,46 @@
+# Hannah Engage
+
+Email marketing built for **home-service businesses**: HVAC, plumbing, electrical, cleaning, landscaping, pest control. It works like BayEngage, but it's built around service history: last service date, equipment, technician, and membership plan.
+
+## What it does
+
+- **Step-by-step campaign builder**: To → From → Subject → Email content → Tracking, with a green check on each step once it's done.
+- **Simple personalization**: click **{ } Personalize**, pick a field (first name, equipment, last service date, technician…), and it's inserted where your cursor is. Every tag has a **fallback**, so a customer with no name gets "Hi there" instead of "Hi ,". The live inbox preview shows exactly what each customer will see.
+- **Built-in UTM tracker**: adds `utm_source / utm_medium / utm_campaign / utm_content` to every link, so Google Analytics or your booking tool can credit bookings to the email.
+- **Open & click tracking** with a per-campaign report: open rate, click rate, click-to-open, link clicks, and per-recipient activity.
+- **Segments built on service history**, e.g. "no service in 6+ months", "serviced in the last 7 days" (review requests), "non-members with HVAC equipment".
+- **Service-industry templates**: seasonal tune-up, maintenance due, review request (with star links), membership plan, win-back.
+- **CSV import** that recognizes ServiceTitan, Housecall Pro, and Jobber column names.
+- Scheduling, test sends, one-click unsubscribe (CAN-SPAM footer + `List-Unsubscribe` header).
+
+## Run it
+
+Requires Node 22.13+ (it uses the built-in `node:sqlite`).
+
+```bash
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. Demo data (a fictional HVAC company) loads on first run. Delete the `data/` folder to start fresh.
+
+## Sending real email
+
+By default the app runs in **dev mode**: emails go to the **Outbox** page instead of being delivered. To send for real, create a `.env` file (see `.env.example`) with any SMTP provider (SendGrid, Postmark, Amazon SES, Mailgun, Google Workspace) and restart.
+
+Opens, clicks, and unsubscribes only work for real recipients once the app is reachable from the internet. Deploy it and set `PUBLIC_URL` to that address.
+
+## Production
+
+```bash
+npm run build
+API_PORT=3001 npm start   # serves the built app + API on one port
+```
+
+## Structure
+
+```
+server/   Express API, SQLite, email rendering, sending, tracking, scheduler
+shared/   personalization tags, segment rules, templates (used by server + UI)
+src/      React UI (Vite)
+```
