@@ -12,6 +12,13 @@ export default function Outbox({ mode }) {
   return (
     <div className="page">
       <PageHeader title="Outbox" subtitle="Every email generated, exactly as each customer receives it." />
+      {mode === 'demo' && (
+        <div className="callout info">
+          <div className="grow">
+            <b>Demo:</b> nothing is actually emailed. Every message is generated here so you can see exactly what each customer would receive.
+          </div>
+        </div>
+      )}
       {mode === 'dev' && (
         <div className="callout info">
           <div className="grow">
@@ -25,7 +32,7 @@ export default function Outbox({ mode }) {
             <thead><tr><th>To</th><th>Subject</th><th>Campaign</th><th>Status</th><th>Created</th></tr></thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.id} className="clickable" onClick={() => setView(r)}>
+                <tr key={r.id} className="clickable" onClick={() => api(`/sends/${r.id}`).then(setView)}>
                   <td>{r.email}</td>
                   <td className="ellipsis" style={{ maxWidth: 320 }}>{r.subject}</td>
                   <td className="muted">{r.campaign}{r.is_test ? <span className="badge gray" style={{ marginLeft: 6 }}>Test</span> : null}</td>
@@ -40,7 +47,7 @@ export default function Outbox({ mode }) {
       {view && (
         <Modal title={view.subject} onClose={() => setView(null)} wide>
           <div className="muted small" style={{ marginBottom: 8 }}>To: {view.email}{view.error ? ` · Error: ${view.error}` : ''}</div>
-          <iframe className="outbox-frame" title="email" src={`/api/sends/${view.id}/html`} />
+          <iframe className="outbox-frame" title="email" srcDoc={view.html} />
         </Modal>
       )}
     </div>

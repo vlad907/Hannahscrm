@@ -1,7 +1,7 @@
 import nodemailer from 'nodemailer';
 import crypto from 'node:crypto';
 import { db, getCampaign, getSegment, getSettings, publicUrl } from './db.js';
-import { renderEmail, utmFor, htmlToText } from './render.js';
+import { renderEmail, utmFor, htmlToText, signUrl } from './render.js';
 import { contactVars, merge } from '../shared/personalize.js';
 import { matchesSegment } from '../shared/segments.js';
 
@@ -66,7 +66,7 @@ function buildMessage(campaign, contact, settings, sendId) {
       track: true,
       sendId,
       publicUrl: base,
-      secret: settings.tracking_secret,
+      sign: (u) => signUrl(u, settings.tracking_secret),
     }),
     unsubUrl: `${base}/u/${sendId}`,
   };

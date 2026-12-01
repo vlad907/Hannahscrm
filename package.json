@@ -7,7 +7,9 @@
   "scripts": {
     "dev": "concurrently -k -n api,web -c cyan,magenta \"node --env-file-if-exists=.env --watch server/index.js\" \"vite\"",
     "build": "vite build",
-    "start": "node --env-file-if-exists=.env server/index.js"
+    "start": "node --env-file-if-exists=.env server/index.js",
+    "build:pages": "VITE_DEMO=1 vite build",
+    "deploy:pages": "npm run build:pages && sh scripts/deploy-pages.sh"
   },
   "dependencies": {
     "express": "^4.21.2",

@@ -1,4 +1,10 @@
+export const IS_DEMO = import.meta.env.VITE_DEMO === '1';
+
 export async function api(path, opts = {}) {
+  if (IS_DEMO) {
+    const { demoApi } = await import('./demoApi.js');
+    return demoApi(path, opts);
+  }
   const res = await fetch('/api' + path, {
     method: opts.method || (opts.body ? 'POST' : 'GET'),
     headers: { 'Content-Type': 'application/json' },

@@ -52,6 +52,10 @@ textarea { resize: vertical; line-height: 1.5; }
 .mode-pill { margin-top: auto; font-size: 12px; padding: 8px 10px; border-radius: 8px; background: rgba(255, 255, 255, .05); display: flex; gap: 8px; align-items: center; }
 .mode-pill .dot { width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; }
 .mode-pill.smtp .dot { background: #22c55e; }
+.mode-pill.demo { align-items: flex-start; line-height: 1.4; }
+.mode-pill.demo .dot { margin-top: 5px; }
+.mode-pill.demo .dot { background: #38bdf8; }
+.mode-pill .link { color: #5eead4; padding: 0; margin-left: auto; }
 .main { flex: 1; min-width: 0; }
 .page { padding: 28px 36px 60px; max-width: 1240px; }
 .page.narrow { max-width: 900px; }

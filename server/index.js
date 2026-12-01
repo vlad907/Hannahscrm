@@ -333,6 +333,11 @@ app.get('/api/sends', wrap((req, res) => {
       FROM sends s LEFT JOIN campaigns c ON c.id = s.campaign_id ORDER BY s.created_at DESC, s.rowid DESC LIMIT 300`).all()
   );
 }));
+app.get('/api/sends/:id', wrap((req, res) => {
+  const s = db.prepare('SELECT id, email, subject, html, status, error FROM sends WHERE id = ?').get(req.params.id);
+  if (!s) throw fail(404, 'Not found');
+  res.json(s);
+}));
 app.get('/api/sends/:id/html', wrap((req, res) => {
   const s = db.prepare('SELECT html FROM sends WHERE id = ?').get(req.params.id);
   if (!s) throw fail(404, 'Not found');

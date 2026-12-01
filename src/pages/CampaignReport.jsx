@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { api, go, pct, fmtDateTime, toast } from '../api.js';
-import { Loading, Icon, StatusBadge, PageHeader } from '../components/ui.jsx';
+import { api, go, pct, fmtDateTime, toast, IS_DEMO } from '../api.js';
+import { Loading, Icon, StatusBadge, Modal } from '../components/ui.jsx';
 import { TokenText } from '../components/Personalize.jsx';
 
 export default function CampaignReport({ id }) {
   const [r, setR] = useState(null);
   const [filter, setFilter] = useState('all');
+  const [view, setView] = useState(null);
   const load = () => api(`/campaigns/${id}/report`).then(setR);
 
   useEffect(() => {
@@ -40,6 +41,11 @@ export default function CampaignReport({ id }) {
         <TokenText text={c.subject} /> · sent {fmtDateTime(c.sent_at)} to {r.segment?.name || 'all subscribed contacts'}
       </p>
 
+      {IS_DEMO && (
+        <div className="callout info">
+          <div className="grow"><b>Demo:</b> opens and clicks below are simulated. In the real app they come from tracking pixels and tracked links.</div>
+        </div>
+      )}
       <div className="kpis five">
         <Stat label="Recipients" value={s.recipients} sub={s.failed ? `${s.failed} failed` : `${s.delivered} delivered`} />
         <Stat label="Open rate" value={pct(s.open_rate)} sub={`${s.opens} unique · ${s.total_opens} total`} accent />
@@ -104,12 +110,18 @@ export default function CampaignReport({ id }) {
                 <td>{x.unsubscribed_at ? <span className="badge red">Unsubscribed</span> : <StatusBadge status={x.status} />}{x.error && <div className="field-error">{x.error}</div>}</td>
                 <td>{x.opened_at ? <>{fmtDateTime(x.opened_at)} <span className="muted small">×{x.open_count}</span></> : <span className="muted">—</span>}</td>
                 <td>{x.clicked_at ? <>{fmtDateTime(x.clicked_at)} <span className="muted small">×{x.click_count}</span></> : <span className="muted">—</span>}</td>
-                <td><a className="small" href={`/api/sends/${x.id}/html`} target="_blank" rel="noreferrer">View email</a></td>
+                <td><button className="link small" onClick={() => api(`/sends/${x.id}`).then(setView)}>View email</button></td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {view && (
+        <Modal title={view.subject} onClose={() => setView(null)} wide>
+          <div className="muted small" style={{ marginBottom: 8 }}>To: {view.email}</div>
+          <iframe className="outbox-frame" title="email" srcDoc={view.html} />
+        </Modal>
+      )}
     </div>
   );
 }

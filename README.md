@@ -2,6 +2,8 @@
 
 Email marketing built for **home-service businesses**: HVAC, plumbing, electrical, cleaning, landscaping, pest control. It works like BayEngage, but it's built around service history: last service date, equipment, technician, and membership plan.
 
+**Live demo:** https://vlad907.github.io/Hannahscrm/ (runs entirely in your browser: data is saved locally, and sending plus opens/clicks are simulated).
+
 ## What it does
 
 - **Step-by-step campaign builder**: To → From → Subject → Email content → Tracking, with a green check on each step once it's done.
@@ -35,6 +37,14 @@ Opens, clicks, and unsubscribes only work for real recipients once the app is re
 ```bash
 npm run build
 API_PORT=3001 npm start   # serves the built app + API on one port
+```
+
+## GitHub Pages demo
+
+Pages can only host static files, so the demo build swaps the API for an in-browser version (`src/demoApi.js`) that keeps its data in localStorage. Every push to `main` redeploys it through `.github/workflows/pages.yml`. To deploy by hand:
+
+```bash
+npm run deploy:pages
 ```
 
 ## Structure

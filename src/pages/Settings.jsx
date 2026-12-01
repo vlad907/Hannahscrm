@@ -50,7 +50,9 @@ export default function Settings({ meta }) {
       </div>
       <div className="card">
         <h3>Email delivery</h3>
-        {meta?.mode === 'smtp' ? (
+        {meta?.mode === 'demo' ? (
+          <p className="muted">This is the hosted demo, so it can't send email. Run the app yourself (see the README on GitHub) and add SMTP settings to send for real.</p>
+        ) : meta?.mode === 'smtp' ? (
           <p>✅ Connected to your SMTP server. Emails are delivered for real.</p>
         ) : (
           <>

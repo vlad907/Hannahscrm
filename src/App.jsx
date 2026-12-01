@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Icon, Toasts } from './components/ui.jsx';
-import { api } from './api.js';
+import { api, IS_DEMO } from './api.js';
 import Dashboard from './pages/Dashboard.jsx';
 import Campaigns from './pages/Campaigns.jsx';
 import CampaignEditor from './pages/CampaignEditor.jsx';
@@ -73,7 +73,23 @@ export default function App() {
             </a>
           ))}
         </nav>
-        {meta && (
+        {IS_DEMO && (
+          <div className="mode-pill demo" title="This is a demo hosted on GitHub Pages. Your data is saved in this browser only; sending and opens/clicks are simulated.">
+            <span className="dot" /> Demo: data stays in this browser
+            <button
+              className="link tiny"
+              onClick={async () => {
+                if (!confirm('Reset all demo data?')) return;
+                (await import('./demoApi.js')).resetDemo();
+                window.location.hash = '#/dashboard';
+                window.location.reload();
+              }}
+            >
+              Reset
+            </button>
+          </div>
+        )}
+        {meta && !IS_DEMO && (
           <div className={'mode-pill ' + meta.mode} title={meta.mode === 'dev' ? 'Emails are saved to the Outbox instead of being delivered. Add SMTP settings to .env to send for real.' : 'Sending through your SMTP server'}>
             <span className="dot" /> {meta.mode === 'dev' ? 'Dev mode: not sending' : 'Live: SMTP connected'}
           </div>
