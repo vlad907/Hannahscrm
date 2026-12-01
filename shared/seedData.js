@@ -5,7 +5,7 @@ export const PEOPLE = [
   ['James', 'Carter', 'Mesa', 'Furnace Repair', 'Lennox furnace', 220, 'Dana P.', ''],
   ['Priya', 'Shah', 'Tempe', 'Water Heater Install', 'Rheem water heater', 35, 'Luis G.', 'Comfort Club'],
   ['Robert', 'Nguyen', 'Chandler', 'AC Repair', 'Trane heat pump', 600, 'Mike R.', ''],
-  ['Ashley', 'Brooks', 'Gilbert', 'Drain Cleaning', 'Main sewer line', 12, 'Sam T.', ''],
+  ['Ashley', 'Brooks', 'Gilbert', 'Drain Cleaning', 'Main sewer line', 2, 'Sam T.', ''],
   ['Daniel', 'Kim', 'Phoenix', 'AC Tune-Up', 'Goodman AC unit', 380, 'Dana P.', 'Comfort Club'],
   ['Olivia', 'Martinez', 'Scottsdale', 'Duct Cleaning', 'Ductwork', 95, 'Luis G.', ''],
   ['Michael', 'Johnson', 'Mesa', 'Furnace Tune-Up', 'Carrier furnace', 700, 'Mike R.', ''],
@@ -15,8 +15,8 @@ export const PEOPLE = [
   ['', 'Thompson', 'Gilbert', 'AC Repair', '', 190, 'Mike R.', ''],
   ['Ethan', 'White', 'Scottsdale', 'Electrical Panel Upgrade', '200A panel', 60, 'Sam T.', ''],
   ['Ava', 'Harris', 'Mesa', 'AC Tune-Up', 'Trane AC unit', 520, 'Dana P.', ''],
-  ['Noah', 'Clark', 'Tempe', 'Leak Repair', 'Kitchen plumbing', 8, 'Luis G.', ''],
-  ['Mia', 'Lewis', 'Phoenix', 'Furnace Repair', 'Goodman furnace', 330, 'Mike R.', 'Comfort Club'],
+  ['Noah', 'Clark', 'Tempe', 'Leak Repair', 'Kitchen plumbing', 1, 'Luis G.', ''],
+  ['Mia', 'Lewis', 'Phoenix', 'Furnace Repair', 'Goodman furnace', 318, 'Mike R.', 'Comfort Club'],
   ['Liam', 'Walker', 'Chandler', 'AC Install', 'Carrier heat pump', 140, 'Sam T.', ''],
   ['Isabella', 'Hall', 'Gilbert', 'Duct Cleaning', 'Ductwork', 900, 'Dana P.', ''],
 ];
@@ -34,6 +34,12 @@ export const SEED_SETTINGS = {
   default_reply_to: 'service@example.com',
 };
 
+// Local calendar date (not UTC), so "2 days ago" is right at any time of day
+function localDay(ms) {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 export function seedContacts() {
   const day = 86400000;
   return PEOPLE.map(([f, l, city, svc, eq, daysAgo, tech, mem], i) => ({
@@ -46,7 +52,7 @@ export function seedContacts() {
     zip: '850' + String(10 + i),
     service_type: svc,
     equipment: eq,
-    last_service_date: new Date(Date.now() - daysAgo * day).toISOString().slice(0, 10),
+    last_service_date: localDay(Date.now() - daysAgo * day),
     technician: tech,
     membership: mem,
     tags: [svc.match(/AC|Furnace|Duct|Thermostat|Heat/) ? 'hvac' : svc.match(/Electrical/) ? 'electrical' : 'plumbing', i % 4 === 0 ? 'vip' : ''].filter(Boolean).join(', '),

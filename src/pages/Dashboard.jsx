@@ -47,6 +47,26 @@ export default function Dashboard() {
         </div>
       )}
 
+      {d.automations && (
+        <div className="callout plain">
+          <div className="callout-icon">⚡</div>
+          <div className="grow">
+            {d.automations.active > 0 ? (
+              <>
+                <b>{d.automations.active} {d.automations.active === 1 ? 'automation is' : 'automations are'} running.</b>
+                <div className="muted">{d.automations.sent} {d.automations.sent === 1 ? 'email' : 'emails'} sent automatically so far.</div>
+              </>
+            ) : (
+              <>
+                <b>Put review requests and maintenance reminders on autopilot.</b>
+                <div className="muted">Automations email each customer at the right moment after a job, without you lifting a finger.</div>
+              </>
+            )}
+          </div>
+          <a className="btn" href="#/automations">{d.automations.active > 0 ? 'View automations' : 'Set one up'}</a>
+        </div>
+      )}
+
       <div className="card">
         <div className="card-head">
           <h3>Recent campaigns</h3>

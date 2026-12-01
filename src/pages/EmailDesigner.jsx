@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../api.js';
 import { Icon, Field } from '../components/ui.jsx';
 import { TokenField } from '../components/Personalize.jsx';
-import { newBlock } from '../../shared/templates.js';
+import { newBlock, uid } from '../../shared/templates.js';
 import { contactVars } from '../../shared/personalize.js';
 
 const PALETTE = [
@@ -41,6 +41,13 @@ export default function EmailDesigner({ campaign, contacts, settings, previewId,
     commit(next);
   };
   const remove = (id) => commit(blocks.filter((b) => b.id !== id));
+  const duplicate = (i) => {
+    const copy = { ...blocks[i], id: uid() };
+    const next = [...blocks];
+    next.splice(i + 1, 0, copy);
+    commit(next);
+    setSelected(copy.id);
+  };
   const add = (type) => {
     const b = newBlock(type);
     const idx = blocks.findIndex((x) => x.id === selected);
@@ -100,6 +107,7 @@ export default function EmailDesigner({ campaign, contacts, settings, previewId,
                   <span className="row" onClick={(e) => e.stopPropagation()}>
                     <button className="icon-btn" title="Move up" onClick={() => move(i, -1)}><Icon name="up" size={18} /></button>
                     <button className="icon-btn" title="Move down" onClick={() => move(i, 1)}><Icon name="down" size={18} /></button>
+                    <button className="icon-btn" title="Duplicate block" onClick={() => duplicate(i)}><Icon name="copy" size={15} /></button>
                     <button className="icon-btn danger" title="Delete block" onClick={() => remove(b.id)}><Icon name="trash" size={15} /></button>
                   </span>
                 </div>

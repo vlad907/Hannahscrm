@@ -179,11 +179,23 @@ export default function CampaignEditor({ id }) {
       </Section>
 
       {/* ---------- SUBJECT ---------- */}
-      <Section ctx={sectionCtx} k="subject" title="Subject" summary={c.subject ? <TokenText text={c.subject} /> : 'Write a subject line that gets opened'}>
+      <Section ctx={sectionCtx} k="subject" title="Subject" summary={c.subject ? <><TokenText text={c.subject} />{c.ab_enabled && c.subject_b?.trim() ? <> · <span className="badge blue">A/B test</span></> : null}</> : 'Write a subject line that gets opened'}>
         <PersonalizeHelp />
         <Field label="Subject line">
           <TokenField value={c.subject} onChange={(v) => update({ subject: v })} vars={vars} placeholder="e.g. {{first_name|Hi}}, your AC tune-up is due" />
         </Field>
+        <div className="ab-box">
+          <Toggle checked={c.ab_enabled} onChange={(v) => update({ ab_enabled: v })} label="A/B test the subject line" />
+          {c.ab_enabled && (
+            <>
+              <p className="muted small">Half your audience (picked at random) gets subject A above, the other half gets subject B. The report shows which one got more opens and clicks.</p>
+              <Field label="Subject line B">
+                <TokenField value={c.subject_b || ''} onChange={(v) => update({ subject_b: v })} vars={vars} placeholder="Try a different angle, e.g. a question or an offer" />
+              </Field>
+              {c.subject_b?.trim() && <div className="muted small">B preview: <b style={{ color: 'var(--text)' }}>{merge(c.subject_b, vars)}</b></div>}
+            </>
+          )}
+        </div>
         <Field label="Preview text" hint="The grey line shown after the subject in most inboxes.">
           <TokenField value={c.preview_text} onChange={(v) => update({ preview_text: v })} vars={vars} placeholder="Book before the summer rush and save $30" />
         </Field>
@@ -372,6 +384,7 @@ function SendModal({ c, audience, segName, onClose }) {
         <dt>To</dt><dd>{c.segment_id ? segName(c.segment_id) : 'All subscribed contacts'} ({audience?.count})</dd>
         <dt>From</dt><dd>{c.from_name} &lt;{c.from_email}&gt;</dd>
         <dt>Subject</dt><dd><TokenText text={c.subject} /></dd>
+        {c.ab_enabled && c.subject_b?.trim() && <><dt>Subject B</dt><dd><TokenText text={c.subject_b} /> <span className="muted small">(50/50 split)</span></dd></>}
         <dt>Tracking</dt><dd>Opens, clicks{c.utm_enabled ? ', UTM tags' : ''}</dd>
       </dl>
       <p className="muted small">Once sent, a campaign can't be edited. Send yourself a test first if you haven't.</p>

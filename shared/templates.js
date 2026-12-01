@@ -124,6 +124,47 @@ export function templateById(id) {
   return { ...t, blocks: withIds(t.blocks) };
 }
 
+// Automation recipes: a trigger + a ready-to-go email
+const R = [
+  {
+    id: 'thankyou', emoji: '🙏', name: 'Thank-you after service', trigger_type: 'after_service', trigger_days: 1,
+    description: 'A personal thank-you the day after every job.',
+    subject: 'Thanks for having us out, {{first_name|friend}}',
+    preview_text: 'A quick note from the {{company_name}} team.',
+    blocks: [
+      { type: 'header', show_phone: true },
+      { type: 'heading', text: 'Thank you, {{first_name|friend}}!', align: 'left' },
+      { type: 'text', text: 'Thanks for trusting {{company_name}} with your {{service_type|service}} yesterday. {{technician|Our team}} enjoyed working with you.\n\nIf anything about your {{equipment|system}} seems off, or you have a question about the work, just reply to this email or call **{{company_phone}}**. We stand behind every job.' },
+      { type: 'button', label: 'Book another visit', url: '{{booking_url}}', align: 'center' },
+    ],
+  },
+  { id: 'review', template: 'review', emoji: '⭐', name: 'Review request', trigger_type: 'after_service', trigger_days: 3, description: 'Ask for a Google review 3 days after every job, while it is still fresh.' },
+  { id: 'maintenance', template: 'maintenance', emoji: '🔧', name: 'Annual maintenance reminder', trigger_type: 'after_service', trigger_days: 330, description: 'Bring customers back 11 months after their last visit, before the year is up.' },
+  { id: 'winback', template: 'winback', emoji: '👋', name: 'Win-back', trigger_type: 'after_service', trigger_days: 540, description: 'A welcome-back offer when someone has been gone 18 months.' },
+  {
+    id: 'welcome', emoji: '🏠', name: 'Welcome new customers', trigger_type: 'new_contact', trigger_days: 0,
+    description: 'Introduce your business the day a customer is added.',
+    subject: 'Welcome to {{company_name}}, {{first_name|neighbor}}!',
+    preview_text: "Here's how to reach us and what to expect.",
+    blocks: [
+      { type: 'header', show_phone: true },
+      { type: 'heading', text: 'Welcome, {{first_name|neighbor}}!', align: 'left' },
+      { type: 'text', text: "Thanks for choosing {{company_name}}. We're a local team serving {{city|your area}}, and we're glad to have you.\n\n**Need us?** Book online any time, or call **{{company_phone}}** and a real person will pick up." },
+      { type: 'button', label: 'Book online', url: '{{booking_url}}', align: 'center' },
+      { type: 'coupon', eyebrow: 'New customer offer', title: '$25 OFF your first service', code: 'WELCOME25', note: 'Valid for 60 days.' },
+    ],
+  },
+];
+
+export const AUTOMATION_RECIPES = R;
+
+export function recipeById(id) {
+  const r = R.find((x) => x.id === id);
+  if (!r) return { name: 'New automation', trigger_type: 'after_service', trigger_days: 3, subject: '', preview_text: '', blocks: withIds(T[T.length - 1].blocks) };
+  const t = r.template ? T.find((x) => x.id === r.template) : r;
+  return { name: r.name, trigger_type: r.trigger_type, trigger_days: r.trigger_days, subject: t.subject, preview_text: t.preview_text, blocks: withIds(t.blocks) };
+}
+
 export const BLOCK_DEFAULTS = {
   heading: { text: 'Your headline here', align: 'left' },
   text: { text: 'Write something helpful. Use **bold** and [links](https://example.com).', align: 'left' },

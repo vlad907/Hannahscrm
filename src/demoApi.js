@@ -6,8 +6,9 @@ import { contactVars, merge, slugify, TOKENS } from '../shared/personalize.js';
 import { matchesSegment, CONTACT_FIELDS } from '../shared/segments.js';
 import { renderEmail, utmFor } from '../shared/render.js';
 import { SEED_SETTINGS, seedContacts, SEED_SEGMENTS, seedCampaign } from '../shared/seedData.js';
+import { dueContacts, upcomingContacts, catchUpCount, ymd } from '../shared/automations.js';
 
-const KEY = 'hannah-engage-demo-v1';
+const KEY = 'hannah-engage-demo-v2';
 const DEFAULT_SETTINGS = {
   company_name: 'Your Company', company_phone: '', company_address: '', website_url: '', booking_url: '', review_url: '',
   logo_url: '', brand_color: '#0f766e', default_from_name: '', default_from_email: '', default_reply_to: '', public_url: '',
@@ -17,7 +18,7 @@ const clone = (x) => JSON.parse(JSON.stringify(x));
 
 function fresh() {
   const t = now();
-  const db = { seq: 0, settings: { ...DEFAULT_SETTINGS, ...SEED_SETTINGS }, contacts: [], segments: [], campaigns: [], sends: [], clicks: [] };
+  const db = { seq: 0, settings: { ...DEFAULT_SETTINGS, ...SEED_SETTINGS }, contacts: [], segments: [], campaigns: [], automations: [], sends: [], clicks: [] };
   const id = () => ++db.seq;
   db.contacts = seedContacts().map((c) => ({ id: id(), ...c, unsubscribed: 0, created_at: t }));
   db.segments = SEED_SEGMENTS.map((s) => ({ id: id(), ...clone(s), created_at: t }));
@@ -33,6 +34,7 @@ function newCampaignRow(db, b) {
     from_name: b.from_name ?? (s.default_from_name || s.company_name), from_email: b.from_email ?? s.default_from_email, reply_to: b.reply_to ?? s.default_reply_to,
     subject: b.subject || '', preview_text: b.preview_text || '', blocks: b.blocks || [],
     utm_enabled: b.utm_enabled ?? true, utm_source: b.utm_source ?? 'newsletter', utm_medium: b.utm_medium ?? 'email', utm_campaign: b.utm_campaign ?? slugify(name), utm_content: b.utm_content ?? '',
+    ab_enabled: !!b.ab_enabled, subject_b: b.subject_b || '',
     recipient_count: 0, scheduled_at: null, sent_at: null, created_at: now(), updated_at: now(),
   };
 }
@@ -42,6 +44,7 @@ function load() {
   if (db) return db;
   try { db = JSON.parse(localStorage.getItem(KEY)); } catch { db = null; }
   if (!db) { db = fresh(); save(); }
+  db.automations ||= [];
   return db;
 }
 function save() {
@@ -65,8 +68,7 @@ function audience({ segment_id, exclude_segment_id }) {
   return list;
 }
 
-function stats(id) {
-  const s = db.sends.filter((x) => x.campaign_id === Number(id) && !x.is_test);
+function statsOf(s) {
   const delivered = s.filter((x) => ['sent', 'delivered_dev'].includes(x.status)).length;
   const r = {
     recipients: s.length, delivered, failed: s.filter((x) => x.status === 'failed').length,
@@ -75,6 +77,9 @@ function stats(id) {
   };
   return { ...r, open_rate: delivered ? r.opens / delivered : 0, click_rate: delivered ? r.clicks / delivered : 0, unsub_rate: delivered ? r.unsubs / delivered : 0 };
 }
+
+const stats = (id) => statsOf(db.sends.filter((x) => x.campaign_id === Number(id) && !x.is_test));
+const autoStats = (id) => statsOf(db.sends.filter((x) => x.automation_id === Number(id) && !x.is_test));
 
 function render(c, contact, extra = {}) {
   const vars = contactVars(contact || {}, db.settings);
@@ -92,43 +97,91 @@ function linksIn(html) {
   return [...html.matchAll(/href="(https?:\/\/[^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, '&')).filter((u) => !u.includes('/u/'));
 }
 
+// Create one delivered email with simulated engagement. meta: { campaign_id, automation_id, trigger_key, variant, subject, utmContent }
+function makeSend(source, contact, meta = {}) {
+  const src = { ...source, subject: meta.subject ?? source.subject, utm_content: source.utm_content || meta.utmContent || '' };
+  const msg = render(src, contact);
+  const t0 = Date.now();
+  const s = {
+    id: sendId(), campaign_id: meta.campaign_id ?? null, automation_id: meta.automation_id ?? null, trigger_key: meta.trigger_key ?? null, variant: meta.variant ?? null,
+    contact_id: contact.id, email: contact.email, subject: msg.subject, html: msg.html,
+    status: 'delivered_dev', error: null, is_test: 0, created_at: now(), sent_at: now(),
+    opened_at: null, open_count: 0, clicked_at: null, click_count: 0, unsubscribed_at: null,
+  };
+  if (Math.random() < 0.48) {
+    s.opened_at = new Date(t0 + Math.random() * 3 * 3600000).toISOString();
+    s.open_count = 1 + Math.floor(Math.random() * 3);
+    const links = linksIn(msg.html);
+    if (links.length && Math.random() < 0.3) {
+      const url = links[Math.floor(Math.random() * links.length)];
+      s.clicked_at = s.opened_at;
+      s.click_count = 1;
+      db.clicks.push({ id: ++db.seq, send_id: s.id, campaign_id: s.campaign_id, automation_id: s.automation_id, url, at: s.clicked_at });
+    }
+  }
+  db.sends.push(s);
+}
+
 function sendCampaign(c) {
-  const list = audience(c);
-  c.status = 'sending';
+  const ab = c.ab_enabled && !!c.subject_b?.trim();
+  let list = audience(c);
+  if (ab) list = list.map((x) => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+  c.status = 'sent';
   c.sent_at = now();
   c.scheduled_at = null;
   c.recipient_count = list.length;
-  const t0 = Date.now();
-  for (const contact of list) {
-    const msg = render(c, contact);
-    const s = {
-      id: sendId(), campaign_id: c.id, contact_id: contact.id, email: contact.email, subject: msg.subject, html: msg.html,
-      status: 'delivered_dev', error: null, is_test: 0, created_at: now(), sent_at: now(),
-      opened_at: null, open_count: 0, clicked_at: null, click_count: 0, unsubscribed_at: null,
-    };
-    // Simulated engagement so the report has something to show
-    if (Math.random() < 0.48) {
-      s.opened_at = new Date(t0 + Math.random() * 3 * 3600000).toISOString();
-      s.open_count = 1 + Math.floor(Math.random() * 3);
-      const links = linksIn(msg.html);
-      if (links.length && Math.random() < 0.3) {
-        const url = links[Math.floor(Math.random() * links.length)];
-        s.clicked_at = s.opened_at;
-        s.click_count = 1;
-        db.clicks.push({ id: ++db.seq, send_id: s.id, campaign_id: c.id, url, at: s.clicked_at });
-      }
-    }
-    db.sends.push(s);
-  }
-  c.status = 'sent';
+  list.forEach((contact, i) => {
+    const variant = ab ? (i % 2 === 0 ? 'A' : 'B') : null;
+    makeSend(c, contact, { campaign_id: c.id, variant, subject: variant === 'B' ? c.subject_b : c.subject, utmContent: variant ? `subject_${variant.toLowerCase()}` : null });
+  });
   save();
 }
 
-// fire scheduled campaigns while the page is open
+const sentKeys = (id) => new Set(db.sends.filter((s) => s.automation_id === id && !s.is_test).map((s) => `${s.contact_id}|${s.trigger_key}`));
+const segmentOf = (a) => (a.segment_id && byId(db.segments, a.segment_id)) || null;
+
+function runAutomations() {
+  for (const a of db.automations.filter((x) => x.status === 'active')) {
+    if (!a.subject?.trim() || !a.from_email || !a.blocks.length) continue;
+    for (const due of dueContacts(a, db.contacts, segmentOf(a), sentKeys(a.id))) makeSend(a, due.contact, { automation_id: a.id, trigger_key: due.key });
+  }
+  save();
+}
+
+const fullName = (c) => [c.first_name, c.last_name].filter(Boolean).join(' ') || c.email;
+
+function automationOut(a, detail = false) {
+  const segment = segmentOf(a);
+  const keys = sentKeys(a.id);
+  const upcoming = upcomingContacts(a, db.contacts, segment, keys);
+  const out = { ...a, segment: segment?.name ?? null, stats: autoStats(a.id), upcoming_count: upcoming.length };
+  if (!detail) return out;
+  const clicks = db.clicks.filter((k) => k.automation_id === a.id);
+  return {
+    ...out,
+    upcoming: upcoming.slice(0, 12).map((x) => ({ id: x.contact.id, name: fullName(x.contact), service_type: x.contact.service_type, date: ymd(x.at) })),
+    catch_up: { d0: catchUpCount(a, db.contacts, segment, keys, 0), d30: catchUpCount(a, db.contacts, segment, keys, 30) },
+    links: linkCounts(clicks),
+    recent: db.sends.filter((s) => s.automation_id === a.id && !s.is_test).reverse().slice(0, 25).map((s) => {
+      const ct = byId(db.contacts, s.contact_id) || {};
+      return { ...s, html: undefined, first_name: ct.first_name, last_name: ct.last_name };
+    }),
+  };
+}
+
+function linkCounts(clicks) {
+  return Object.values(clicks.reduce((m, k) => {
+    (m[k.url] ||= { url: k.url, clicks: 0, ids: new Set() }).clicks++;
+    m[k.url].ids.add(k.send_id);
+    return m;
+  }, {})).map((l) => ({ url: l.url, clicks: l.clicks, unique_clicks: l.ids.size })).sort((x, y) => y.clicks - x.clicks);
+}
+
+// fire scheduled campaigns and due automations while the page is open
 setInterval(() => {
   if (!db) return;
-  const due = db.campaigns.filter((c) => c.status === 'scheduled' && c.scheduled_at <= now());
-  due.forEach(sendCampaign);
+  db.campaigns.filter((c) => c.status === 'scheduled' && c.scheduled_at <= now()).forEach(sendCampaign);
+  runAutomations();
 }, 15000);
 
 function cleanContact(body) {
@@ -161,6 +214,7 @@ const routes = [
       avg_click_rate: avg('click_rate'),
       due_count: subscribed().filter((c) => matchesSegment(c, due)).length,
       due_segment_id: db.segments.find((s) => s.name === 'Due for maintenance')?.id ?? null,
+      automations: { total: db.automations.length, active: db.automations.filter((a) => a.status === 'active').length, sent: db.sends.filter((s) => s.automation_id && !s.is_test).length },
       recent: [...db.campaigns].sort((a, b) => (b.sent_at || b.updated_at).localeCompare(a.sent_at || a.updated_at)).slice(0, 6).map((c) => ({ ...c, stats: stats(c.id) })),
     };
   }],
@@ -201,6 +255,10 @@ const routes = [
     }
     return { created, updated, skipped };
   }],
+  ['GET', /^\/contacts\/(\d+)\/activity$/, (_, __, [id]) =>
+    db.sends.filter((s) => s.contact_id === Number(id) && !s.is_test).reverse().slice(0, 50).map((s) => ({
+      ...s, html: undefined, source: (byId(db.campaigns, s.campaign_id) || byId(db.automations, s.automation_id))?.name,
+    }))],
   ['PUT', /^\/contacts\/(\d+)$/, (_, b, [id]) => Object.assign(byId(db.contacts, id), cleanContact(b))],
   ['DELETE', /^\/contacts\/(\d+)$/, (_, __, [id]) => { db.contacts = db.contacts.filter((c) => c.id !== Number(id)); return { ok: true }; }],
 
@@ -244,7 +302,7 @@ const routes = [
     const c = byId(db.campaigns, id);
     if (!c) throw fail(404, 'Campaign not found');
     if (['sending', 'sent'].includes(c.status)) throw fail(400, 'This campaign was already sent and can no longer be edited');
-    for (const f of ['name', 'segment_id', 'exclude_segment_id', 'from_name', 'from_email', 'reply_to', 'subject', 'preview_text', 'blocks', 'utm_enabled', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content']) {
+    for (const f of ['name', 'segment_id', 'exclude_segment_id', 'from_name', 'from_email', 'reply_to', 'subject', 'preview_text', 'blocks', 'utm_enabled', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'ab_enabled', 'subject_b']) {
       if (f in b) c[f] = f.endsWith('_id') && b[f] === '' ? null : b[f];
     }
     c.updated_at = now();
@@ -301,20 +359,78 @@ const routes = [
   ['GET', /^\/campaigns\/(\d+)\/report$/, (_, __, [id]) => {
     const c = byId(db.campaigns, id);
     if (!c) throw fail(404, 'Campaign not found');
-    const clicks = db.clicks.filter((k) => k.campaign_id === c.id);
-    const links = Object.values(clicks.reduce((m, k) => {
-      (m[k.url] ||= { url: k.url, clicks: 0, ids: new Set() }).clicks++;
-      m[k.url].ids.add(k.send_id);
-      return m;
-    }, {})).map((l) => ({ url: l.url, clicks: l.clicks, unique_clicks: l.ids.size })).sort((a, b) => b.clicks - a.clicks);
+    const links = linkCounts(db.clicks.filter((k) => k.campaign_id === c.id));
+    const variants = c.ab_enabled && c.subject_b?.trim()
+      ? ['A', 'B'].map((v) => ({ variant: v, subject: v === 'A' ? c.subject : c.subject_b, ...statsOf(db.sends.filter((x) => x.campaign_id === c.id && x.variant === v && !x.is_test)) }))
+      : null;
     const recipients = db.sends.filter((s) => s.campaign_id === c.id && !s.is_test).map((s) => {
       const ct = byId(db.contacts, s.contact_id) || {};
       return { ...s, html: undefined, first_name: ct.first_name, last_name: ct.last_name };
     }).sort((a, b) => !!b.clicked_at - !!a.clicked_at || !!b.opened_at - !!a.opened_at || a.email.localeCompare(b.email));
-    return { campaign: c, stats: stats(c.id), links, recipients, opens_by_hour: [], segment: byId(db.segments, c.segment_id) || null };
+    return { campaign: c, stats: stats(c.id), variants, links, recipients, opens_by_hour: [], segment: byId(db.segments, c.segment_id) || null };
   }],
 
-  ['GET', /^\/sends$/, () => [...db.sends].reverse().slice(0, 300).map((s) => ({ ...s, html: undefined, campaign: byId(db.campaigns, s.campaign_id)?.name }))],
+  ['GET', /^\/automations$/, () => db.automations.map((a) => automationOut(a))],
+  ['POST', /^\/automations$/, (_, b) => {
+    const st = db.settings;
+    const name = b.name || 'New automation';
+    const a = {
+      id: ++db.seq, name, status: 'paused', trigger_type: b.trigger_type || 'after_service', trigger_days: Number(b.trigger_days) || 0, segment_id: b.segment_id ?? null,
+      from_name: st.default_from_name || st.company_name, from_email: st.default_from_email, reply_to: st.default_reply_to,
+      subject: b.subject || '', preview_text: b.preview_text || '', blocks: b.blocks || [],
+      utm_enabled: true, utm_source: 'automation', utm_medium: 'email', utm_campaign: slugify(name), utm_content: '',
+      activated_at: null, catch_up_days: 0, created_at: now(), updated_at: now(),
+    };
+    db.automations.push(a);
+    return automationOut(a, true);
+  }],
+  ['GET', /^\/automations\/(\d+)$/, (_, __, [id]) => {
+    const a = byId(db.automations, id);
+    if (!a) throw fail(404, 'Automation not found');
+    return automationOut(a, true);
+  }],
+  ['PUT', /^\/automations\/(\d+)$/, (_, b, [id]) => {
+    const a = byId(db.automations, id);
+    if (!a) throw fail(404, 'Automation not found');
+    for (const f of ['name', 'trigger_type', 'trigger_days', 'segment_id', 'from_name', 'from_email', 'reply_to', 'subject', 'preview_text', 'blocks', 'utm_enabled', 'utm_source', 'utm_medium', 'utm_campaign']) {
+      if (f in b) a[f] = f === 'trigger_days' ? Math.max(0, Number(b[f]) || 0) : f.endsWith('_id') && b[f] === '' ? null : b[f];
+    }
+    a.updated_at = now();
+    return automationOut(a, true);
+  }],
+  ['DELETE', /^\/automations\/(\d+)$/, (_, __, [id]) => {
+    id = Number(id);
+    db.automations = db.automations.filter((a) => a.id !== id);
+    db.sends = db.sends.filter((s) => s.automation_id !== id);
+    db.clicks = db.clicks.filter((s) => s.automation_id !== id);
+    return { ok: true };
+  }],
+  ['POST', /^\/automations\/(\d+)\/activate$/, (_, b, [id]) => {
+    const a = byId(db.automations, id);
+    const problems = [];
+    if (!a.subject?.trim()) problems.push('Add a subject line');
+    if (!a.from_email?.trim()) problems.push('Add a from email');
+    if (!a.blocks.length) problems.push('Design the email content');
+    if (problems.length) throw fail(400, problems.join(' · '));
+    Object.assign(a, { status: 'active', activated_at: now(), catch_up_days: Math.max(0, Math.min(Number(b.catch_up_days) || 0, 365)) });
+    runAutomations();
+    return automationOut(a, true);
+  }],
+  ['POST', /^\/automations\/(\d+)\/pause$/, (_, __, [id]) => {
+    const a = byId(db.automations, id);
+    a.status = 'paused';
+    return automationOut(a, true);
+  }],
+  ['POST', /^\/automations\/(\d+)\/test$/, (_, b, [id]) => {
+    const to = String(b.to || '').trim();
+    if (!to) throw fail(400, 'Enter an email address');
+    const a = byId(db.automations, id);
+    const msg = render(a, byId(db.contacts, b.contact_id) || db.contacts[0]);
+    db.sends.push({ id: sendId(), campaign_id: null, automation_id: a.id, contact_id: b.contact_id ?? null, email: to, subject: `[TEST] ${msg.subject}`, html: msg.html, status: 'delivered_dev', is_test: 1, created_at: now(), open_count: 0, click_count: 0 });
+    return { mode: 'dev' };
+  }],
+
+  ['GET', /^\/sends$/, () => [...db.sends].reverse().slice(0, 300).map((s) => ({ ...s, html: undefined, campaign: (byId(db.campaigns, s.campaign_id) || byId(db.automations, s.automation_id))?.name }))],
   ['GET', /^\/sends\/([\w-]+)$/, (_, __, [id]) => {
     const s = db.sends.find((x) => x.id === id);
     if (!s) throw fail(404, 'Not found');

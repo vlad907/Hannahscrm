@@ -1,12 +1,13 @@
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
-import { db, p, getSettings, setSettings, publicUrl, getCampaign, getSegment } from './db.js';
+import { db, p, getSettings, setSettings, publicUrl, getCampaign, getSegment, getAutomation } from './db.js';
 import { renderEmail, utmFor, signUrl, esc } from './render.js';
-import { sendCampaign, sendTest, resolveAudience, transportMode, startScheduler } from './mailer.js';
+import { sendCampaign, sendTest, resolveAudience, transportMode, startScheduler, runAutomations, automationSentKeys } from './mailer.js';
 import { seedIfEmpty } from './seed.js';
 import { contactVars, merge, slugify, TOKENS } from '../shared/personalize.js';
 import { CONTACT_FIELDS, matchesSegment } from '../shared/segments.js';
+import { upcomingContacts, catchUpCount, ymd } from '../shared/automations.js';
 
 seedIfEmpty();
 
@@ -37,7 +38,7 @@ app.put('/api/settings', wrap((req, res) => {
 }));
 
 // ---------- dashboard ----------
-function campaignStats(id) {
+function statsWhere(where, ...args) {
   const r = db.prepare(`SELECT COUNT(*) AS recipients,
       COALESCE(SUM(status IN ('sent','delivered_dev')),0) AS delivered,
       COALESCE(SUM(status = 'failed'),0) AS failed,
@@ -46,10 +47,12 @@ function campaignStats(id) {
       COALESCE(SUM(unsubscribed_at IS NOT NULL),0) AS unsubs,
       COALESCE(SUM(open_count),0) AS total_opens,
       COALESCE(SUM(click_count),0) AS total_clicks
-    FROM sends WHERE campaign_id = ? AND is_test = 0`).get(id);
+    FROM sends WHERE ${where} AND is_test = 0`).get(...args);
   const d = r.delivered || 0;
   return { ...r, open_rate: d ? r.opens / d : 0, click_rate: d ? r.clicks / d : 0, unsub_rate: d ? r.unsubs / d : 0 };
 }
+const campaignStats = (id) => statsWhere('campaign_id = ?', id);
+const automationStats = (id) => statsWhere('automation_id = ?', id);
 
 app.get('/api/dashboard', wrap((req, res) => {
   const contacts = db.prepare('SELECT COUNT(*) AS total, COALESCE(SUM(unsubscribed = 0),0) AS subscribed FROM contacts').get();
@@ -71,6 +74,11 @@ app.get('/api/dashboard', wrap((req, res) => {
     avg_click_rate: avg('click_rate'),
     due_count: all.filter((c) => matchesSegment(c, dueRule)).length,
     due_segment_id: dueSeg?.id ?? null,
+    automations: {
+      total: db.prepare('SELECT COUNT(*) AS n FROM automations').get().n,
+      active: db.prepare("SELECT COUNT(*) AS n FROM automations WHERE status = 'active'").get().n,
+      sent: db.prepare('SELECT COUNT(*) AS n FROM sends WHERE automation_id IS NOT NULL AND is_test = 0').get().n,
+    },
     recent,
   });
 }));
@@ -120,6 +128,15 @@ app.put('/api/contacts/:id', wrap((req, res) => {
   const keys = Object.keys(c);
   if (keys.length) db.prepare(`UPDATE contacts SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).run(...keys.map((k) => p(c[k])), req.params.id);
   res.json(db.prepare('SELECT * FROM contacts WHERE id = ?').get(req.params.id));
+}));
+
+app.get('/api/contacts/:id/activity', wrap((req, res) => {
+  res.json(
+    db.prepare(`SELECT s.id, s.subject, s.status, s.created_at, s.opened_at, s.clicked_at, s.unsubscribed_at, s.automation_id,
+        COALESCE(c.name, a.name) AS source
+      FROM sends s LEFT JOIN campaigns c ON c.id = s.campaign_id LEFT JOIN automations a ON a.id = s.automation_id
+      WHERE s.contact_id = ? AND s.is_test = 0 ORDER BY s.created_at DESC, s.rowid DESC LIMIT 50`).all(req.params.id)
+  );
 }));
 
 app.delete('/api/contacts/:id', wrap((req, res) => {
@@ -194,7 +211,7 @@ app.post('/api/segments/preview', wrap((req, res) => {
 }));
 
 // ---------- campaigns ----------
-const CAMPAIGN_FIELDS = ['name', 'segment_id', 'exclude_segment_id', 'from_name', 'from_email', 'reply_to', 'subject', 'preview_text', 'blocks', 'utm_enabled', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content'];
+const CAMPAIGN_FIELDS = ['name', 'segment_id', 'exclude_segment_id', 'from_name', 'from_email', 'reply_to', 'subject', 'preview_text', 'blocks', 'utm_enabled', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'ab_enabled', 'subject_b'];
 
 app.get('/api/campaigns', wrap((req, res) => {
   const rows = db.prepare('SELECT id, name, status, segment_id, subject, recipient_count, scheduled_at, sent_at, created_at, updated_at FROM campaigns ORDER BY id DESC').all();
@@ -244,10 +261,8 @@ app.post('/api/campaigns/:id/duplicate', wrap((req, res) => {
   const c = getCampaign(req.params.id);
   if (!c) throw fail(404, 'Campaign not found');
   const name = `${c.name} (copy)`;
-  const r = db
-    .prepare(`INSERT INTO campaigns (name, segment_id, exclude_segment_id, from_name, from_email, reply_to, subject, preview_text, blocks, utm_enabled, utm_source, utm_medium, utm_campaign, utm_content)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-    .run(name, c.segment_id, c.exclude_segment_id, c.from_name, c.from_email, c.reply_to, c.subject, c.preview_text, JSON.stringify(c.blocks), c.utm_enabled ? 1 : 0, c.utm_source, c.utm_medium, slugify(name), c.utm_content);
+  const cols = 'segment_id, exclude_segment_id, from_name, from_email, reply_to, subject, preview_text, blocks, utm_enabled, utm_source, utm_medium, utm_content, ab_enabled, subject_b';
+  const r = db.prepare(`INSERT INTO campaigns (name, utm_campaign, ${cols}) SELECT ?, ?, ${cols} FROM campaigns WHERE id = ?`).run(name, slugify(name), c.id);
   res.json(getCampaign(r.lastInsertRowid));
 }));
 
@@ -283,7 +298,7 @@ app.post('/api/campaigns/:id/test', wrap(async (req, res) => {
   if (!to) throw fail(400, 'Enter an email address');
   const c = getCampaign(req.params.id);
   if (!c) throw fail(404, 'Campaign not found');
-  res.json(await sendTest(c.id, to, req.body.contact_id));
+  res.json(await sendTest(c, to, req.body.contact_id, { campaign_id: c.id }));
 }));
 
 app.post('/api/campaigns/:id/send', wrap((req, res) => {
@@ -317,20 +332,116 @@ app.get('/api/campaigns/:id/report', wrap((req, res) => {
   if (!c) throw fail(404, 'Campaign not found');
   const links = db.prepare('SELECT url, COUNT(*) AS clicks, COUNT(DISTINCT send_id) AS unique_clicks FROM clicks WHERE campaign_id = ? GROUP BY url ORDER BY clicks DESC').all(c.id);
   const recipients = db
-    .prepare(`SELECT s.id, s.email, s.status, s.error, s.sent_at, s.opened_at, s.open_count, s.clicked_at, s.click_count, s.unsubscribed_at, c.first_name, c.last_name
+    .prepare(`SELECT s.id, s.email, s.status, s.error, s.sent_at, s.variant, s.opened_at, s.open_count, s.clicked_at, s.click_count, s.unsubscribed_at, c.first_name, c.last_name
       FROM sends s LEFT JOIN contacts c ON c.id = s.contact_id WHERE s.campaign_id = ? AND s.is_test = 0 ORDER BY s.clicked_at IS NULL, s.opened_at IS NULL, s.email`)
     .all(c.id);
   const opensByHour = db
     .prepare("SELECT strftime('%Y-%m-%d %H:00', opened_at) AS hour, COUNT(*) AS n FROM sends WHERE campaign_id = ? AND is_test = 0 AND opened_at IS NOT NULL GROUP BY hour ORDER BY hour")
     .all(c.id);
-  res.json({ campaign: c, stats: campaignStats(c.id), links, recipients, opens_by_hour: opensByHour, segment: c.segment_id ? getSegment(c.segment_id) : null });
+  const variants = c.ab_enabled && c.subject_b?.trim()
+    ? ['A', 'B'].map((v) => ({ variant: v, subject: v === 'A' ? c.subject : c.subject_b, ...statsWhere('campaign_id = ? AND variant = ?', c.id, v) }))
+    : null;
+  res.json({ campaign: c, stats: campaignStats(c.id), variants, links, recipients, opens_by_hour: opensByHour, segment: c.segment_id ? getSegment(c.segment_id) : null });
+}));
+
+// ---------- automations ----------
+const AUTOMATION_FIELDS = ['name', 'trigger_type', 'trigger_days', 'segment_id', 'from_name', 'from_email', 'reply_to', 'subject', 'preview_text', 'blocks', 'utm_enabled', 'utm_source', 'utm_medium', 'utm_campaign'];
+const fullName = (c) => [c.first_name, c.last_name].filter(Boolean).join(' ') || c.email;
+
+function automationOut(a, detail = false) {
+  const contacts = db.prepare('SELECT * FROM contacts').all();
+  const segment = a.segment_id ? getSegment(a.segment_id) : null;
+  const sentKeys = automationSentKeys(a.id);
+  const upcoming = upcomingContacts(a, contacts, segment, sentKeys);
+  const out = { ...a, segment: segment?.name ?? null, stats: automationStats(a.id), upcoming_count: upcoming.length };
+  if (!detail) return out;
+  return {
+    ...out,
+    upcoming: upcoming.slice(0, 12).map((x) => ({ id: x.contact.id, name: fullName(x.contact), service_type: x.contact.service_type, date: ymd(x.at) })),
+    catch_up: { d0: catchUpCount(a, contacts, segment, sentKeys, 0), d30: catchUpCount(a, contacts, segment, sentKeys, 30) },
+    links: db.prepare('SELECT url, COUNT(*) AS clicks, COUNT(DISTINCT send_id) AS unique_clicks FROM clicks WHERE automation_id = ? GROUP BY url ORDER BY clicks DESC').all(a.id),
+    recent: db
+      .prepare(`SELECT s.id, s.email, s.subject, s.status, s.created_at, s.opened_at, s.clicked_at, c.first_name, c.last_name
+        FROM sends s LEFT JOIN contacts c ON c.id = s.contact_id WHERE s.automation_id = ? AND s.is_test = 0 ORDER BY s.created_at DESC, s.rowid DESC LIMIT 25`)
+      .all(a.id),
+  };
+}
+
+app.get('/api/automations', wrap((req, res) => {
+  res.json(db.prepare('SELECT id FROM automations ORDER BY id').all().map(({ id }) => automationOut(getAutomation(id))));
+}));
+
+app.post('/api/automations', wrap((req, res) => {
+  const s = getSettings();
+  const b = req.body || {};
+  const name = b.name || 'New automation';
+  const r = db
+    .prepare(`INSERT INTO automations (name, trigger_type, trigger_days, segment_id, from_name, from_email, reply_to, subject, preview_text, blocks, utm_source, utm_medium, utm_campaign)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+    .run(name, b.trigger_type || 'after_service', Number(b.trigger_days) || 0, p(b.segment_id ?? null), s.default_from_name || s.company_name, s.default_from_email, s.default_reply_to,
+      b.subject || '', b.preview_text || '', JSON.stringify(b.blocks || []), 'automation', 'email', slugify(name));
+  res.json(automationOut(getAutomation(r.lastInsertRowid), true));
+}));
+
+app.get('/api/automations/:id', wrap((req, res) => {
+  const a = getAutomation(req.params.id);
+  if (!a) throw fail(404, 'Automation not found');
+  res.json(automationOut(a, true));
+}));
+
+app.put('/api/automations/:id', wrap((req, res) => {
+  const a = getAutomation(req.params.id);
+  if (!a) throw fail(404, 'Automation not found');
+  const sets = [], vals = [];
+  for (const f of AUTOMATION_FIELDS) {
+    if (!(f in req.body)) continue;
+    sets.push(`${f} = ?`);
+    const v = req.body[f];
+    vals.push(f === 'blocks' ? JSON.stringify(v || []) : f === 'trigger_days' ? Math.max(0, Number(v) || 0) : p(v === '' && f.endsWith('_id') ? null : v));
+  }
+  if (sets.length) db.prepare(`UPDATE automations SET ${sets.join(', ')}, updated_at = datetime('now') WHERE id = ?`).run(...vals, a.id);
+  res.json(automationOut(getAutomation(a.id), true));
+}));
+
+app.delete('/api/automations/:id', wrap((req, res) => {
+  db.prepare('DELETE FROM automations WHERE id = ?').run(req.params.id);
+  db.prepare('DELETE FROM sends WHERE automation_id = ?').run(req.params.id);
+  db.prepare('DELETE FROM clicks WHERE automation_id = ?').run(req.params.id);
+  res.json({ ok: true });
+}));
+
+app.post('/api/automations/:id/activate', wrap(async (req, res) => {
+  const a = getAutomation(req.params.id);
+  if (!a) throw fail(404, 'Automation not found');
+  const problems = [];
+  if (!a.subject?.trim()) problems.push('Add a subject line');
+  if (!a.from_email?.trim()) problems.push('Add a from email');
+  if (!a.blocks.length) problems.push('Design the email content');
+  if (problems.length) throw fail(400, problems.join(' · '));
+  const catchUp = Math.max(0, Math.min(Number(req.body.catch_up_days) || 0, 365));
+  db.prepare("UPDATE automations SET status = 'active', activated_at = ?, catch_up_days = ? WHERE id = ?").run(new Date().toISOString(), catchUp, a.id);
+  await runAutomations();
+  res.json(automationOut(getAutomation(a.id), true));
+}));
+
+app.post('/api/automations/:id/pause', wrap((req, res) => {
+  db.prepare("UPDATE automations SET status = 'paused' WHERE id = ?").run(req.params.id);
+  res.json(automationOut(getAutomation(req.params.id), true));
+}));
+
+app.post('/api/automations/:id/test', wrap(async (req, res) => {
+  const to = String(req.body.to || '').trim();
+  if (!to) throw fail(400, 'Enter an email address');
+  const a = getAutomation(req.params.id);
+  if (!a) throw fail(404, 'Automation not found');
+  res.json(await sendTest(a, to, req.body.contact_id, { automation_id: a.id }));
 }));
 
 // ---------- outbox ----------
 app.get('/api/sends', wrap((req, res) => {
   res.json(
-    db.prepare(`SELECT s.id, s.email, s.subject, s.status, s.error, s.is_test, s.created_at, s.opened_at, s.clicked_at, s.campaign_id, c.name AS campaign
-      FROM sends s LEFT JOIN campaigns c ON c.id = s.campaign_id ORDER BY s.created_at DESC, s.rowid DESC LIMIT 300`).all()
+    db.prepare(`SELECT s.id, s.email, s.subject, s.status, s.error, s.is_test, s.created_at, s.opened_at, s.clicked_at, s.campaign_id, s.automation_id, COALESCE(c.name, a.name) AS campaign
+      FROM sends s LEFT JOIN campaigns c ON c.id = s.campaign_id LEFT JOIN automations a ON a.id = s.automation_id ORDER BY s.created_at DESC, s.rowid DESC LIMIT 300`).all()
   );
 }));
 app.get('/api/sends/:id', wrap((req, res) => {
@@ -358,9 +469,9 @@ app.get('/t/c/:id', (req, res) => {
   const sig = String(req.query.s || '');
   const secret = getSettings({ includeSecret: true }).tracking_secret;
   if (!/^https?:\/\//i.test(u) || signUrl(u, secret) !== sig) return res.status(400).send('Invalid link');
-  const send = db.prepare('SELECT id, campaign_id, is_test FROM sends WHERE id = ?').get(req.params.id);
+  const send = db.prepare('SELECT id, campaign_id, automation_id, is_test FROM sends WHERE id = ?').get(req.params.id);
   if (send) {
-    if (!send.is_test) db.prepare('INSERT INTO clicks (send_id, campaign_id, url) VALUES (?,?,?)').run(send.id, send.campaign_id, u);
+    if (!send.is_test) db.prepare('INSERT INTO clicks (send_id, campaign_id, automation_id, url) VALUES (?,?,?,?)').run(send.id, send.campaign_id, send.automation_id, u);
     db.prepare(`UPDATE sends SET click_count = click_count + 1, clicked_at = COALESCE(clicked_at, datetime('now')),
       opened_at = COALESCE(opened_at, datetime('now')), open_count = MAX(open_count, 1) WHERE id = ?`).run(send.id);
   }

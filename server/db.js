@@ -52,7 +52,29 @@ CREATE TABLE IF NOT EXISTS clicks (
   at TEXT DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS clicks_campaign ON clicks(campaign_id);
+CREATE TABLE IF NOT EXISTS automations (
+  id INTEGER PRIMARY KEY, name TEXT, status TEXT DEFAULT 'paused',
+  trigger_type TEXT DEFAULT 'after_service', trigger_days INTEGER DEFAULT 0, segment_id INTEGER,
+  from_name TEXT, from_email TEXT, reply_to TEXT,
+  subject TEXT DEFAULT '', preview_text TEXT DEFAULT '', blocks TEXT DEFAULT '[]',
+  utm_enabled INTEGER DEFAULT 1, utm_source TEXT, utm_medium TEXT, utm_campaign TEXT, utm_content TEXT,
+  activated_at TEXT, catch_up_days INTEGER DEFAULT 0,
+  created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now'))
+);
 `);
+
+// Lightweight migrations for databases created by earlier versions
+function addColumn(table, column, type) {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+  if (!cols.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+}
+addColumn('sends', 'automation_id', 'INTEGER');
+addColumn('sends', 'trigger_key', 'TEXT');
+addColumn('sends', 'variant', 'TEXT');
+addColumn('clicks', 'automation_id', 'INTEGER');
+addColumn('campaigns', 'ab_enabled', 'INTEGER DEFAULT 0');
+addColumn('campaigns', 'subject_b', "TEXT DEFAULT ''");
+db.exec('CREATE INDEX IF NOT EXISTS sends_automation ON sends(automation_id)');
 
 // node:sqlite rejects booleans/undefined as params
 export const p = (v) => (v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v);
@@ -97,10 +119,15 @@ export function publicUrl(settings) {
 export function getCampaign(id) {
   const c = db.prepare('SELECT * FROM campaigns WHERE id = ?').get(id);
   if (!c) return null;
-  return { ...c, blocks: JSON.parse(c.blocks || '[]'), utm_enabled: !!c.utm_enabled };
+  return { ...c, blocks: JSON.parse(c.blocks || '[]'), utm_enabled: !!c.utm_enabled, ab_enabled: !!c.ab_enabled };
 }
 
 export function getSegment(id) {
   const s = db.prepare('SELECT * FROM segments WHERE id = ?').get(id);
   return s ? { ...s, rules: JSON.parse(s.rules || '[]') } : null;
+}
+
+export function getAutomation(id) {
+  const a = db.prepare('SELECT * FROM automations WHERE id = ?').get(id);
+  return a ? { ...a, blocks: JSON.parse(a.blocks || '[]'), utm_enabled: !!a.utm_enabled } : null;
 }

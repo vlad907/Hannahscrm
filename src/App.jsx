@@ -5,6 +5,8 @@ import Dashboard from './pages/Dashboard.jsx';
 import Campaigns from './pages/Campaigns.jsx';
 import CampaignEditor from './pages/CampaignEditor.jsx';
 import CampaignReport from './pages/CampaignReport.jsx';
+import Automations from './pages/Automations.jsx';
+import AutomationEditor from './pages/AutomationEditor.jsx';
 import Contacts from './pages/Contacts.jsx';
 import Segments from './pages/Segments.jsx';
 import Outbox from './pages/Outbox.jsx';
@@ -13,6 +15,7 @@ import Settings from './pages/Settings.jsx';
 const NAV = [
   ['dashboard', 'Dashboard'],
   ['campaigns', 'Campaigns'],
+  ['automations', 'Automations'],
   ['contacts', 'Contacts'],
   ['segments', 'Segments'],
   ['outbox', 'Outbox'],
@@ -47,6 +50,8 @@ export default function App() {
   if (section === 'campaigns' && id && sub === 'report') page = <CampaignReport id={id} />;
   else if (section === 'campaigns' && id) page = <CampaignEditor id={id} key={id} />;
   else if (section === 'campaigns') page = <Campaigns />;
+  else if (section === 'automations' && id) page = <AutomationEditor id={id} key={id} />;
+  else if (section === 'automations') page = <Automations />;
   else if (section === 'contacts') page = <Contacts />;
   else if (section === 'segments') page = <Segments />;
   else if (section === 'outbox') page = <Outbox mode={meta?.mode} />;

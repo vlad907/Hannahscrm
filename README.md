@@ -8,6 +8,9 @@ Email marketing built for **home-service businesses**: HVAC, plumbing, electrica
 
 - **Step-by-step campaign builder**: To → From → Subject → Email content → Tracking, with a green check on each step once it's done.
 - **Simple personalization**: click **{ } Personalize**, pick a field (first name, equipment, last service date, technician…), and it's inserted where your cursor is. Every tag has a **fallback**, so a customer with no name gets "Hi there" instead of "Hi ,". The live inbox preview shows exactly what each customer will see.
+- **Automations**: emails that send themselves from service history, e.g. a review request 3 days after every job or a maintenance reminder 11 months after the last visit. Each customer gets one email per visit; turning one on never emails old customers by surprise (optional 30-day catch-up). Five recipes included.
+- **A/B subject testing**: split the audience 50/50 between two subject lines and compare opens and clicks in the report.
+- **Customer email history**: every email a contact received, and whether they opened or clicked.
 - **Built-in UTM tracker**: adds `utm_source / utm_medium / utm_campaign / utm_content` to every link, so Google Analytics or your booking tool can credit bookings to the email.
 - **Open & click tracking** with a per-campaign report: open rate, click rate, click-to-open, link clicks, and per-recipient activity.
 - **Segments built on service history**, e.g. "no service in 6+ months", "serviced in the last 7 days" (review requests), "non-members with HVAC equipment".
@@ -50,7 +53,7 @@ npm run deploy:pages
 ## Structure
 
 ```
-server/   Express API, SQLite, email rendering, sending, tracking, scheduler
-shared/   personalization tags, segment rules, templates (used by server + UI)
+server/   Express API, SQLite, sending, tracking, campaign scheduler, automation engine
+shared/   personalization tags, segment + automation rules, email renderer, templates (used by server + UI)
 src/      React UI (Vite)
 ```

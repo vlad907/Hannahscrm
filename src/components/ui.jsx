@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 const PATHS = {
   dashboard: 'M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z',
   campaigns: 'M2 6l10 7 10-7v12H2zM2 4h20v1L12 12 2 5z',
+  automations: 'M13 2L4 14h6l-1 8 9-12h-6z',
   contacts: 'M16 11a4 4 0 10-4-4 4 4 0 004 4zm-8 0a3 3 0 10-3-3 3 3 0 003 3zm0 2c-2.7 0-8 1.3-8 4v3h8v-3c0-1 .4-2 1.4-2.8A13 13 0 008 13zm8 0c-2.7 0-8 1.3-8 4v3h16v-3c0-2.7-5.3-4-8-4z',
   segments: 'M3 4h18l-7 9v6l-4 2v-8z',
   outbox: 'M4 4h16v10h-5l-1 3h-4l-1-3H4zm0 12h4l1 3h6l1-3h4v4H4z',

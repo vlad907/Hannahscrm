@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import Papa from 'papaparse';
-import { api, toast } from '../api.js';
+import { api, toast, fmtDateTime } from '../api.js';
 import { PageHeader, Loading, Modal, Field, Empty } from '../components/ui.jsx';
 import { CONTACT_FIELDS } from '../../shared/segments.js';
 import { formatDate } from '../../shared/personalize.js';
@@ -85,6 +85,10 @@ export default function Contacts() {
 function ContactModal({ contact, onClose, onSaved }) {
   const [c, setC] = useState({ ...contact });
   const isNew = !contact.id;
+  const [activity, setActivity] = useState(null);
+  useEffect(() => {
+    if (contact.id) api(`/contacts/${contact.id}/activity`).then(setActivity);
+  }, [contact.id]);
   const save = async () => {
     try {
       await api(isNew ? '/contacts' : `/contacts/${c.id}`, { method: isNew ? 'POST' : 'PUT', body: c });
@@ -103,6 +107,7 @@ function ContactModal({ contact, onClose, onSaved }) {
     <Modal
       title={isNew ? 'Add contact' : 'Edit contact'}
       onClose={onClose}
+      wide={!isNew}
       footer={
         <>
           {!isNew && <button className="btn danger-text" onClick={remove}>Delete</button>}
@@ -124,6 +129,28 @@ function ContactModal({ contact, onClose, onSaved }) {
           <input type="checkbox" checked={!!c.unsubscribed} onChange={(e) => setC({ ...c, unsubscribed: e.target.checked ? 1 : 0 })} />
           Unsubscribed from marketing emails
         </label>
+      )}
+      {!isNew && (
+        <div className="activity">
+          <div className="field-label">Email history</div>
+          {!activity ? null : activity.length === 0 ? (
+            <p className="muted small">No emails sent to this customer yet.</p>
+          ) : (
+            <div className="mini-list">
+              {activity.map((s) => (
+                <div key={s.id} className="mini-row">
+                  <div className="ellipsis">
+                    <b>{s.subject}</b>
+                    <div className="muted tiny">{s.automation_id ? 'Automation' : 'Campaign'}: {s.source} · {fmtDateTime(s.created_at)}</div>
+                  </div>
+                  <span className="row gap">
+                    {s.unsubscribed_at ? <span className="badge red">Unsubscribed</span> : s.clicked_at ? <span className="badge green">Clicked</span> : s.opened_at ? <span className="badge blue">Opened</span> : <span className="badge gray">Sent</span>}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       )}
     </Modal>
   );

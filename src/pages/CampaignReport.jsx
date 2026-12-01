@@ -54,6 +54,8 @@ export default function CampaignReport({ id }) {
         <Stat label="Unsubscribes" value={s.unsubs} sub={pct(s.unsub_rate)} />
       </div>
 
+      {r.variants && <AbResults variants={r.variants} />}
+
       <div className="grid-report">
         <div className="card">
           <div className="card-head"><h3>Link clicks</h3><span className="muted small">{c.utm_enabled ? 'UTM tags applied' : 'UTM off'}</span></div>
@@ -106,7 +108,7 @@ export default function CampaignReport({ id }) {
           <tbody>
             {rec.map((x) => (
               <tr key={x.id}>
-                <td><b>{[x.first_name, x.last_name].filter(Boolean).join(' ') || '—'}</b><div className="muted small">{x.email}</div></td>
+                <td><b>{[x.first_name, x.last_name].filter(Boolean).join(' ') || '—'}</b>{x.variant && <span className="badge gray" style={{ marginLeft: 6 }}>{x.variant}</span>}<div className="muted small">{x.email}</div></td>
                 <td>{x.unsubscribed_at ? <span className="badge red">Unsubscribed</span> : <StatusBadge status={x.status} />}{x.error && <div className="field-error">{x.error}</div>}</td>
                 <td>{x.opened_at ? <>{fmtDateTime(x.opened_at)} <span className="muted small">×{x.open_count}</span></> : <span className="muted">—</span>}</td>
                 <td>{x.clicked_at ? <>{fmtDateTime(x.clicked_at)} <span className="muted small">×{x.click_count}</span></> : <span className="muted">—</span>}</td>
@@ -122,6 +124,35 @@ export default function CampaignReport({ id }) {
           <iframe className="outbox-frame" title="email" srcDoc={view.html} />
         </Modal>
       )}
+    </div>
+  );
+}
+
+function AbResults({ variants }) {
+  const [a, b] = variants;
+  const enough = a.delivered >= 20 && b.delivered >= 20;
+  const lead = a.open_rate === b.open_rate ? null : a.open_rate > b.open_rate ? 'A' : 'B';
+  return (
+    <div className="card">
+      <div className="card-head">
+        <h3>A/B test: subject line</h3>
+        <span className="muted small">
+          {!lead ? 'Tied so far' : enough ? `Subject ${lead} is winning on opens` : `Subject ${lead} is ahead, but the lists are small, so treat it as a hint`}
+        </span>
+      </div>
+      <div className="ab-grid">
+        {variants.map((v) => (
+          <div key={v.variant} className={'ab-variant' + (lead === v.variant ? ' lead' : '')}>
+            <div className="ab-label">Subject {v.variant}{lead === v.variant && <span className="badge green" style={{ marginLeft: 6 }}>Ahead</span>}</div>
+            <div className="ab-subject"><TokenText text={v.subject} /></div>
+            <div className="mini-kpis">
+              <div><b>{v.delivered}</b><span>Delivered</span></div>
+              <div><b>{pct(v.open_rate)}</b><span>Opened</span></div>
+              <div><b>{pct(v.click_rate)}</b><span>Clicked</span></div>
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
