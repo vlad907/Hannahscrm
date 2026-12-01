@@ -11,6 +11,7 @@ import Contacts from './pages/Contacts.jsx';
 import Segments from './pages/Segments.jsx';
 import Outbox from './pages/Outbox.jsx';
 import Settings from './pages/Settings.jsx';
+import Login from './pages/Login.jsx';
 
 const NAV = [
   ['dashboard', 'Dashboard'],
@@ -41,10 +42,25 @@ export default function App() {
   const [meta, setMeta] = useState(null);
   const [company, setCompany] = useState('');
 
+  // null = checking, then { auth_required, signed_in }
+  const [session, setSession] = useState(IS_DEMO ? { auth_required: false, signed_in: true } : null);
+
   useEffect(() => {
+    if (IS_DEMO) return;
+    fetch('/api/session').then((r) => r.json()).then(setSession).catch(() => setSession({ auth_required: false, signed_in: true }));
+    const expired = () => setSession({ auth_required: true, signed_in: false });
+    window.addEventListener('auth-required', expired);
+    return () => window.removeEventListener('auth-required', expired);
+  }, []);
+
+  useEffect(() => {
+    if (!session?.signed_in) return;
     api('/meta').then(setMeta).catch(() => {});
     api('/settings').then((s) => setCompany(s.company_name)).catch(() => {});
-  }, [section]);
+  }, [section, session?.signed_in]);
+
+  if (!session) return null;
+  if (!session.signed_in) return <Login onDone={() => window.location.reload()} />;
 
   let page;
   if (section === 'campaigns' && id && sub === 'report') page = <CampaignReport id={id} />;
@@ -79,7 +95,7 @@ export default function App() {
           ))}
         </nav>
         {IS_DEMO && (
-          <div className="mode-pill demo" title="This is a demo hosted on GitHub Pages. Your data is saved in this browser only; sending and opens/clicks are simulated.">
+          <div className="mode-pill demo push" title="This is a demo hosted on GitHub Pages. Your data is saved in this browser only; sending and opens/clicks are simulated.">
             <span className="dot" /> Demo: data stays in this browser
             <button
               className="link tiny"
@@ -94,8 +110,19 @@ export default function App() {
             </button>
           </div>
         )}
+        {session.auth_required && (
+          <button
+            className="link small signout"
+            onClick={async () => {
+              await fetch('/api/logout', { method: 'POST' });
+              window.location.reload();
+            }}
+          >
+            Sign out
+          </button>
+        )}
         {meta && !IS_DEMO && (
-          <div className={'mode-pill ' + meta.mode} title={meta.mode === 'dev' ? 'Emails are saved to the Outbox instead of being delivered. Add SMTP settings to .env to send for real.' : 'Sending through your SMTP server'}>
+          <div className={'mode-pill ' + meta.mode + (session.auth_required ? '' : ' push')} title={meta.mode === 'dev' ? 'Emails are saved to the Outbox instead of being delivered. Add SMTP settings to .env to send for real.' : 'Sending through your SMTP server'}>
             <span className="dot" /> {meta.mode === 'dev' ? 'Dev mode: not sending' : 'Live: SMTP connected'}
           </div>
         )}

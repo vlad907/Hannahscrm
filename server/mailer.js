@@ -23,6 +23,12 @@ function getTransport() {
   return transporter;
 }
 
+export async function verifySmtp() {
+  const t = getTransport();
+  if (!t) throw new Error('No SMTP server configured');
+  await t.verify();
+}
+
 async function deliver({ from, replyTo, to, subject, html, unsubUrl }) {
   const t = getTransport();
   if (!t) return 'delivered_dev'; // dev mode: kept in the Outbox only

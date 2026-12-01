@@ -27,6 +27,17 @@ export default function Dashboard() {
         actions={<button className="btn primary" onClick={() => setPicking(true)}>+ New campaign</button>}
       />
 
+      {d.contacts.total === 0 && (
+        <div className="card get-started">
+          <h3>Welcome! Three steps to your first send</h3>
+          <ol>
+            <li><a href="#/settings"><b>Add your business details</b></a><span className="muted"> · company name, phone, mailing address and booking link fill in every email automatically.</span></li>
+            <li><a href="#/contacts"><b>Import your customers</b></a><span className="muted"> · upload a CSV export from ServiceTitan, Housecall Pro, Jobber or a spreadsheet.</span></li>
+            <li><button className="link" onClick={() => setPicking(true)}><b>Create your first campaign</b></button><span className="muted"> · start from a template and send yourself a test.</span></li>
+          </ol>
+        </div>
+      )}
+
       <div className="kpis">
         <Kpi label="Subscribed contacts" value={d.contacts.subscribed} sub={`${d.contacts.total} total`} />
         <Kpi label="Campaigns sent" value={d.campaigns_sent} sub={`${d.emails_sent} emails delivered`} />
@@ -77,6 +88,9 @@ export default function Dashboard() {
             <tr><th>Campaign</th><th>Status</th><th>Recipients</th><th>Opens</th><th>Clicks</th><th>Date</th></tr>
           </thead>
           <tbody>
+            {d.recent.length === 0 && (
+              <tr><td colSpan="6" className="muted center" style={{ padding: 24 }}>No campaigns yet.</td></tr>
+            )}
             {d.recent.map((c) => (
               <tr key={c.id} className="clickable" onClick={() => go(`campaigns/${c.id}${['sent', 'sending'].includes(c.status) ? '/report' : ''}`)}>
                 <td><b>{c.name}</b></td>

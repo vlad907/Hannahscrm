@@ -11,6 +11,7 @@ export async function api(path, opts = {}) {
     body: opts.body ? JSON.stringify(opts.body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && data.auth_required) window.dispatchEvent(new Event('auth-required'));
   if (!res.ok) throw new Error(data.error || res.statusText);
   return data;
 }

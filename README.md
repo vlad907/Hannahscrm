@@ -31,16 +31,13 @@ Open http://localhost:5173. Demo data (a fictional HVAC company) loads on first 
 
 ## Sending real email
 
-By default the app runs in **dev mode**: emails go to the **Outbox** page instead of being delivered. To send for real, create a `.env` file (see `.env.example`) with any SMTP provider (SendGrid, Postmark, Amazon SES, Mailgun, Google Workspace) and restart.
+Locally the app runs in **dev mode**: emails go to the **Outbox** page instead of being delivered. Add SMTP settings to a `.env` file (see `.env.example`) to send from your own machine.
 
-Opens, clicks, and unsubscribes only work for real recipients once the app is reachable from the internet. Deploy it and set `PUBLIC_URL` to that address.
+## Hosting it
 
-## Production
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/vlad907/Hannahscrm)
 
-```bash
-npm run build
-API_PORT=3001 npm start   # serves the built app + API on one port
-```
+See **[DEPLOY.md](DEPLOY.md)** for the full walkthrough: choosing an email service, the one-click Render deploy, and running the Docker image anywhere else. The hosted app is protected by a password (`ADMIN_PASSWORD`) and keeps its database on a persistent disk.
 
 ## GitHub Pages demo
 

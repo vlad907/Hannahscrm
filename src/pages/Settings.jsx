@@ -53,7 +53,15 @@ export default function Settings({ meta }) {
         {meta?.mode === 'demo' ? (
           <p className="muted">This is the hosted demo, so it can't send email. Run the app yourself (see the README on GitHub) and add SMTP settings to send for real.</p>
         ) : meta?.mode === 'smtp' ? (
-          <p>✅ Connected to your SMTP server. Emails are delivered for real.</p>
+          <div className="row gap">
+            <span>✅ An SMTP server is configured. Emails are delivered for real.</span>
+            <button
+              className="btn sm"
+              onClick={() => api('/smtp/verify', { method: 'POST' }).then(() => toast('SMTP connection works')).catch((e) => toast(`SMTP problem: ${e.message}`, 'error'))}
+            >
+              Test connection
+            </button>
+          </div>
         ) : (
           <>
             <p className="muted">Not connected: emails are saved to the Outbox. To send for real, create a <code>.env</code> file in the project folder and restart:</p>

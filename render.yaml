@@ -1,0 +1,24 @@
+# Render blueprint: https://render.com/deploy?repo=https://github.com/vlad907/Hannahscrm
+services:
+  - type: web
+    name: hannah-engage
+    runtime: docker
+    plan: starter # a paid plan is required for the persistent disk below
+    healthCheckPath: /healthz
+    disk:
+      name: data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: ADMIN_PASSWORD # the password you sign in with; Render asks for it on first deploy
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      # PUBLIC_URL is optional: Render's own URL is used automatically.
+      # Set it when you add a custom domain, e.g. https://engage.yourcompany.com

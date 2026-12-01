@@ -1,19 +1,31 @@
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
-import { db, p, getSettings, setSettings, publicUrl, getCampaign, getSegment, getAutomation } from './db.js';
+import { db, p, getSettings, setSettings, publicUrl, listenPort, getCampaign, getSegment, getAutomation } from './db.js';
 import { renderEmail, utmFor, signUrl, esc } from './render.js';
-import { sendCampaign, sendTest, resolveAudience, transportMode, startScheduler, runAutomations, automationSentKeys } from './mailer.js';
+import { sendCampaign, sendTest, resolveAudience, transportMode, startScheduler, runAutomations, automationSentKeys, verifySmtp } from './mailer.js';
 import { seedIfEmpty } from './seed.js';
+import { mountAuth, authEnabled } from './auth.js';
 import { contactVars, merge, slugify, TOKENS } from '../shared/personalize.js';
 import { CONTACT_FIELDS, matchesSegment } from '../shared/segments.js';
 import { upcomingContacts, catchUpCount, ymd } from '../shared/automations.js';
 
-seedIfEmpty();
+const PROD = process.env.NODE_ENV === 'production';
+if (PROD && !authEnabled) {
+  console.error('Refusing to start: set ADMIN_PASSWORD. Without it anyone on the internet could read your customer list and send email.');
+  process.exit(1);
+}
+
+// Demo customers are only seeded for local development, or when asked for
+if (!PROD || process.env.SEED_DEMO === '1') seedIfEmpty();
 
 const app = express();
 app.use(express.json({ limit: '10mb' }));
 app.set('trust proxy', true);
+app.disable('x-powered-by');
+
+app.get('/healthz', (req, res) => res.json({ ok: true }));
+mountAuth(app);
 
 const wrap = (fn) => (req, res) => {
   try {
@@ -29,6 +41,15 @@ const fail = (status, message) => Object.assign(new Error(message), { status });
 app.get('/api/meta', wrap((req, res) => {
   const s = getSettings();
   res.json({ mode: transportMode(), tokens: TOKENS, public_url: publicUrl(s) });
+}));
+
+app.post('/api/smtp/verify', wrap(async (req, res) => {
+  try {
+    await verifySmtp();
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
 }));
 
 app.get('/api/settings', wrap((req, res) => res.json(getSettings())));
@@ -505,11 +526,11 @@ app.post('/u/:id', express.urlencoded({ extended: false }), (req, res) => {
 const dist = path.resolve('dist');
 if (fs.existsSync(dist)) {
   app.use(express.static(dist));
-  app.get(/^\/(?!api|t\/|u\/).*/, (req, res) => res.sendFile(path.join(dist, 'index.html')));
+  app.get(/^\/(?!api|t\/|u\/|healthz).*/, (req, res) => res.sendFile(path.join(dist, 'index.html')));
 }
 
-const port = Number(process.env.API_PORT || 3001);
+const port = listenPort;
 app.listen(port, () => {
-  console.log(`API on http://localhost:${port}  (email mode: ${transportMode()})`);
+  console.log(`Listening on port ${port} (email: ${transportMode()}, login: ${authEnabled ? 'on' : 'off'}, public URL: ${publicUrl(getSettings())})`);
   startScheduler();
 });

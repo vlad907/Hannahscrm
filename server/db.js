@@ -112,8 +112,12 @@ export function setSettings(obj) {
   }
 }
 
+// Hosts (Render, Fly, Railway) assign PORT. Locally we use API_PORT so it never clashes with Vite.
+export const listenPort = Number(process.env.API_PORT || (process.env.NODE_ENV === 'production' && process.env.PORT) || 3001);
+
 export function publicUrl(settings) {
-  return (process.env.PUBLIC_URL || settings.public_url || `http://localhost:${process.env.API_PORT || 3001}`).replace(/\/+$/, '');
+  // RENDER_EXTERNAL_URL is set automatically on Render, so tracking links work without configuration
+  return (process.env.PUBLIC_URL || settings.public_url || process.env.RENDER_EXTERNAL_URL || `http://localhost:${listenPort}`).replace(/\/+$/, '');
 }
 
 export function getCampaign(id) {
