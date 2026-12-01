@@ -1,15 +1,12 @@
-import { DatabaseSync } from 'node:sqlite';
-import fs from 'node:fs';
-import path from 'node:path';
 import crypto from 'node:crypto';
+import { config } from './config.js';
 
-const dir = path.resolve(process.env.DATA_DIR || 'data');
-fs.mkdirSync(dir, { recursive: true });
+// The database driver is injected by the host entry point (see node-db.js and worker/index.js).
+// Interface: prepare(sql) -> { get(...args), all(...args), run(...args) -> { lastInsertRowid, changes } },
+//            exec(sql), transaction(fn)
+export let db = null;
 
-export const db = new DatabaseSync(path.join(dir, 'app.db'));
-
-db.exec(`
-PRAGMA journal_mode = WAL;
+const SCHEMA = `
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS contacts (
   id INTEGER PRIMARY KEY,
@@ -34,24 +31,11 @@ CREATE TABLE IF NOT EXISTS campaigns (
   subject TEXT DEFAULT '', preview_text TEXT DEFAULT '',
   blocks TEXT DEFAULT '[]',
   utm_enabled INTEGER DEFAULT 1, utm_source TEXT, utm_medium TEXT, utm_campaign TEXT, utm_content TEXT,
+  ab_enabled INTEGER DEFAULT 0, subject_b TEXT DEFAULT '',
   recipient_count INTEGER DEFAULT 0,
   scheduled_at TEXT, sent_at TEXT,
   created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now'))
 );
-CREATE TABLE IF NOT EXISTS sends (
-  id TEXT PRIMARY KEY, campaign_id INTEGER, contact_id INTEGER, email TEXT,
-  subject TEXT, html TEXT, status TEXT, error TEXT, is_test INTEGER DEFAULT 0,
-  created_at TEXT DEFAULT (datetime('now')), sent_at TEXT,
-  opened_at TEXT, open_count INTEGER DEFAULT 0,
-  clicked_at TEXT, click_count INTEGER DEFAULT 0,
-  unsubscribed_at TEXT
-);
-CREATE INDEX IF NOT EXISTS sends_campaign ON sends(campaign_id);
-CREATE TABLE IF NOT EXISTS clicks (
-  id INTEGER PRIMARY KEY, send_id TEXT, campaign_id INTEGER, url TEXT,
-  at TEXT DEFAULT (datetime('now'))
-);
-CREATE INDEX IF NOT EXISTS clicks_campaign ON clicks(campaign_id);
 CREATE TABLE IF NOT EXISTS automations (
   id INTEGER PRIMARY KEY, name TEXT, status TEXT DEFAULT 'paused',
   trigger_type TEXT DEFAULT 'after_service', trigger_days INTEGER DEFAULT 0, segment_id INTEGER,
@@ -61,22 +45,53 @@ CREATE TABLE IF NOT EXISTS automations (
   activated_at TEXT, catch_up_days INTEGER DEFAULT 0,
   created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now'))
 );
-`);
+CREATE TABLE IF NOT EXISTS sends (
+  id TEXT PRIMARY KEY, campaign_id INTEGER, automation_id INTEGER, trigger_key TEXT, variant TEXT,
+  contact_id INTEGER, email TEXT,
+  subject TEXT, html TEXT, status TEXT, error TEXT, attempts INTEGER DEFAULT 0, is_test INTEGER DEFAULT 0,
+  created_at TEXT DEFAULT (datetime('now')), sent_at TEXT,
+  opened_at TEXT, open_count INTEGER DEFAULT 0,
+  clicked_at TEXT, click_count INTEGER DEFAULT 0,
+  unsubscribed_at TEXT
+);
+CREATE TABLE IF NOT EXISTS clicks (
+  id INTEGER PRIMARY KEY, send_id TEXT, campaign_id INTEGER, automation_id INTEGER, url TEXT,
+  at TEXT DEFAULT (datetime('now'))
+);
+`;
 
-// Lightweight migrations for databases created by earlier versions
-function addColumn(table, column, type) {
-  const cols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
-  if (!cols.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+const INDEXES = `
+CREATE INDEX IF NOT EXISTS sends_campaign ON sends(campaign_id);
+CREATE INDEX IF NOT EXISTS sends_automation ON sends(automation_id);
+CREATE INDEX IF NOT EXISTS sends_status ON sends(status);
+CREATE INDEX IF NOT EXISTS clicks_campaign ON clicks(campaign_id);
+`;
+
+// Columns added after the first release, for databases created by older versions
+const ADDED_COLUMNS = [
+  ['sends', 'automation_id', 'INTEGER'],
+  ['sends', 'trigger_key', 'TEXT'],
+  ['sends', 'variant', 'TEXT'],
+  ['sends', 'attempts', 'INTEGER DEFAULT 0'],
+  ['clicks', 'automation_id', 'INTEGER'],
+  ['campaigns', 'ab_enabled', 'INTEGER DEFAULT 0'],
+  ['campaigns', 'subject_b', "TEXT DEFAULT ''"],
+];
+
+export function initDb(driver) {
+  db = driver;
+  db.exec(SCHEMA);
+  for (const [table, column, type] of ADDED_COLUMNS) {
+    try {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+    } catch {
+      // column already exists
+    }
+  }
+  db.exec(INDEXES);
 }
-addColumn('sends', 'automation_id', 'INTEGER');
-addColumn('sends', 'trigger_key', 'TEXT');
-addColumn('sends', 'variant', 'TEXT');
-addColumn('clicks', 'automation_id', 'INTEGER');
-addColumn('campaigns', 'ab_enabled', 'INTEGER DEFAULT 0');
-addColumn('campaigns', 'subject_b', "TEXT DEFAULT ''");
-db.exec('CREATE INDEX IF NOT EXISTS sends_automation ON sends(automation_id)');
 
-// node:sqlite rejects booleans/undefined as params
+// SQLite drivers reject booleans/undefined as params
 export const p = (v) => (v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v);
 
 export const SETTING_DEFAULTS = {
@@ -112,12 +127,15 @@ export function setSettings(obj) {
   }
 }
 
-// Hosts (Render, Fly, Railway) assign PORT. Locally we use API_PORT so it never clashes with Vite.
-export const listenPort = Number(process.env.API_PORT || (process.env.NODE_ENV === 'production' && process.env.PORT) || 3001);
-
+// Base URL for tracking + unsubscribe links: explicit setting first, then the address the app was last signed in at
 export function publicUrl(settings) {
-  // RENDER_EXTERNAL_URL is set automatically on Render, so tracking links work without configuration
-  return (process.env.PUBLIC_URL || settings.public_url || process.env.RENDER_EXTERNAL_URL || `http://localhost:${listenPort}`).replace(/\/+$/, '');
+  return (config.publicUrl || settings.public_url || settings.detected_origin || `http://localhost:${config.port}`).replace(/\/+$/, '');
+}
+
+export function rememberOrigin(origin) {
+  if (!origin) return;
+  const cur = db.prepare("SELECT value FROM settings WHERE key = 'detected_origin'").get();
+  if (cur?.value !== origin) db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('detected_origin', ?)").run(origin);
 }
 
 export function getCampaign(id) {

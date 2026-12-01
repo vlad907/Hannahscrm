@@ -230,7 +230,7 @@ function ActivateModal({ a, onClose, onDone }) {
     setBusy(true);
     try {
       const fresh = await api(`/automations/${a.id}/activate`, { body: { catch_up_days: catchUp ? 30 : 0 } });
-      toast(fresh.stats.recipients ? `Automation is on. ${fresh.stats.recipients} sent so far.` : 'Automation is on.');
+      toast(fresh.stats.recipients ? `Automation is on. ${fresh.stats.recipients} ${fresh.stats.recipients === 1 ? 'email' : 'emails'} sent or on the way.` : 'Automation is on.');
       onDone(fresh);
     } catch (e) {
       toast(e.message, 'error');

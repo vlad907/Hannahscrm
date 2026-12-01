@@ -52,24 +52,22 @@ export default function Settings({ meta }) {
         <h3>Email delivery</h3>
         {meta?.mode === 'demo' ? (
           <p className="muted">This is the hosted demo, so it can't send email. Run the app yourself (see the README on GitHub) and add SMTP settings to send for real.</p>
-        ) : meta?.mode === 'smtp' ? (
+        ) : meta?.mode === 'live' ? (
           <div className="row gap">
-            <span>✅ An SMTP server is configured. Emails are delivered for real.</span>
+            <span>✅ Connected to {meta.provider || 'your email provider'}. Emails are delivered for real.</span>
             <button
               className="btn sm"
-              onClick={() => api('/smtp/verify', { method: 'POST' }).then(() => toast('SMTP connection works')).catch((e) => toast(`SMTP problem: ${e.message}`, 'error'))}
+              onClick={() => api('/email/verify', { method: 'POST' }).then(() => toast('Email connection works')).catch((e) => toast(`Email problem: ${e.message}`, 'error'))}
             >
               Test connection
             </button>
           </div>
         ) : (
           <>
-            <p className="muted">Not connected: emails are saved to the Outbox. To send for real, create a <code>.env</code> file in the project folder and restart:</p>
-            <pre className="code">{`SMTP_HOST=smtp.sendgrid.net
-SMTP_PORT=587
-SMTP_USER=apikey
-SMTP_PASS=your-api-key
-PUBLIC_URL=https://engage.yourcompany.com`}</pre>
+            <p className="muted">Not connected: emails are saved to the Outbox instead of being delivered. To send for real, add an API key from an email service (Resend, SendGrid or Postmark). On Cloudflare, run this in the project folder:</p>
+            <pre className="code">{`npx wrangler secret put RESEND_API_KEY
+# or SENDGRID_API_KEY, or POSTMARK_SERVER_TOKEN`}</pre>
+            <p className="muted small">Running the Node server instead? Put the same key, or SMTP settings, in <code>.env</code>. See DEPLOY.md.</p>
           </>
         )}
       </div>

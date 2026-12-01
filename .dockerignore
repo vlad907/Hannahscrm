@@ -4,5 +4,8 @@ data
 .git
 .github
 .env
+.dev.vars
+.wrangler
 .claude
+worker
 *.md

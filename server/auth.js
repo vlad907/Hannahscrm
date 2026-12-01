@@ -1,18 +1,18 @@
-// Single-password login for the hosted app. Set ADMIN_PASSWORD to turn it on.
-// Local development without ADMIN_PASSWORD stays open; production refuses to start without it.
+// Single-password login for the hosted app (config.adminPassword).
+// Local development without a password stays open; in production the API stays locked until one is set.
 // Tracking and unsubscribe links (/t/, /u/) are public by design and are not covered here.
 
 import crypto from 'node:crypto';
-import { getSettings } from './db.js';
+import { getSettings, rememberOrigin } from './db.js';
+import { config } from './config.js';
 
-const PASSWORD = process.env.ADMIN_PASSWORD || '';
-export const authEnabled = PASSWORD.length > 0;
+export const authEnabled = () => (config.adminPassword || '').length > 0;
 
 const COOKIE = 'he_session';
 const MAX_AGE_S = 30 * 86400;
 
 // Changing the password invalidates every existing session.
-const key = () => (process.env.SESSION_SECRET || getSettings({ includeSecret: true }).tracking_secret) + '|' + PASSWORD;
+const key = () => (config.sessionSecret || getSettings({ includeSecret: true }).tracking_secret) + '|' + config.adminPassword;
 const sign = (v) => crypto.createHmac('sha256', key()).update('session:' + v).digest('base64url');
 const sha = (v) => crypto.createHash('sha256').update(String(v)).digest();
 
@@ -49,16 +49,18 @@ function tooMany(ip) {
   return ++a.n > 10;
 }
 
-export const signedIn = (req) => !authEnabled || validToken(readCookie(req));
+export const signedIn = (req) => (authEnabled() ? validToken(readCookie(req)) : !config.prod);
 
 export function mountAuth(app) {
-  app.get('/api/session', (req, res) => res.json({ auth_required: authEnabled, signed_in: signedIn(req) }));
+  app.get('/api/session', (req, res) => res.json({ auth_required: authEnabled() || config.prod, signed_in: signedIn(req), setup_needed: config.prod && !authEnabled() }));
 
   app.post('/api/login', (req, res) => {
-    if (!authEnabled) return res.json({ ok: true });
+    if (!authEnabled()) return config.prod ? res.status(503).json({ error: 'No password has been set for this app yet (ADMIN_PASSWORD).' }) : res.json({ ok: true });
     if (tooMany(req.ip)) return res.status(429).json({ error: 'Too many attempts. Try again in 15 minutes.' });
-    if (!crypto.timingSafeEqual(sha(req.body?.password ?? ''), sha(PASSWORD))) return res.status(401).json({ error: 'Wrong password' });
+    if (!crypto.timingSafeEqual(sha(req.body?.password ?? ''), sha(config.adminPassword))) return res.status(401).json({ error: 'Wrong password' });
     attempts.delete(req.ip);
+    // Tracking links should point at the address the owner actually uses
+    if (req.origin) rememberOrigin(req.origin);
     res.setHeader('Set-Cookie', cookie(req, makeToken(), MAX_AGE_S));
     res.json({ ok: true });
   });

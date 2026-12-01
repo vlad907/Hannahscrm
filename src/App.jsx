@@ -60,7 +60,7 @@ export default function App() {
   }, [section, session?.signed_in]);
 
   if (!session) return null;
-  if (!session.signed_in) return <Login onDone={() => window.location.reload()} />;
+  if (!session.signed_in) return <Login setupNeeded={session.setup_needed} onDone={() => window.location.reload()} />;
 
   let page;
   if (section === 'campaigns' && id && sub === 'report') page = <CampaignReport id={id} />;
@@ -122,8 +122,8 @@ export default function App() {
           </button>
         )}
         {meta && !IS_DEMO && (
-          <div className={'mode-pill ' + meta.mode + (session.auth_required ? '' : ' push')} title={meta.mode === 'dev' ? 'Emails are saved to the Outbox instead of being delivered. Add SMTP settings to .env to send for real.' : 'Sending through your SMTP server'}>
-            <span className="dot" /> {meta.mode === 'dev' ? 'Dev mode: not sending' : 'Live: SMTP connected'}
+          <div className={'mode-pill ' + (meta.mode === 'live' ? 'smtp' : meta.mode) + (session.auth_required ? '' : ' push')} title={meta.mode === 'dev' ? 'Emails are saved to the Outbox instead of being delivered until an email provider is connected.' : `Sending through ${meta.provider}`}>
+            <span className="dot" /> {meta.mode === 'dev' ? 'Dev mode: not sending' : `Live: ${meta.provider} connected`}
           </div>
         )}
       </aside>

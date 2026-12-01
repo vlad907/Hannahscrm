@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Icon } from '../components/ui.jsx';
 
-export default function Login({ onDone }) {
+export default function Login({ onDone, setupNeeded }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -16,6 +16,20 @@ export default function Login({ onDone }) {
     setError(data.error || 'Could not sign in');
     setBusy(false);
   };
+
+  if (setupNeeded) {
+    return (
+      <div className="login">
+        <div className="login-card">
+          <div className="brand-mark"><Icon name="campaigns" size={18} /></div>
+          <h2>Almost there</h2>
+          <p className="muted">This app is deployed but locked, because no sign-in password has been set yet. Set one from the project folder, then reload this page:</p>
+          <pre className="code">npx wrangler secret put ADMIN_PASSWORD</pre>
+          <button className="btn" onClick={() => window.location.reload()}>Reload</button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="login">

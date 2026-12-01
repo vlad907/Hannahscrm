@@ -1,0 +1,32 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "hannah-engage",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+
+  // The built web app (npm run build). Unknown paths fall back to index.html for the
+  // single-page app; API, tracking and unsubscribe paths go to the Worker instead.
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/t/*", "/u/*", "/healthz"]
+  },
+
+  // One Durable Object per business holds its SQLite database and scheduler
+  "durable_objects": {
+    "bindings": [{ "name": "ACCOUNT", "class_name": "Account" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Account"] }],
+
+  "observability": {
+    "enabled": true,
+    "traces": { "enabled": true }
+  }
+
+  // Secrets (set with `npx wrangler secret put NAME`, never in this file):
+  //   ADMIN_PASSWORD        required: the sign-in password
+  //   RESEND_API_KEY        or SENDGRID_API_KEY, or POSTMARK_SERVER_TOKEN: your email provider
+  // Optional vars: PUBLIC_URL (custom domain for tracking links), SEED_DEMO=1 (sample data)
+}

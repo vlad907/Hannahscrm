@@ -9,7 +9,9 @@
     "build": "vite build",
     "start": "node --env-file-if-exists=.env server/index.js",
     "build:pages": "VITE_DEMO=1 vite build",
-    "deploy:pages": "npm run build:pages && sh scripts/deploy-pages.sh"
+    "deploy:pages": "npm run build:pages && sh scripts/deploy-pages.sh",
+    "cf:dev": "vite build && wrangler dev",
+    "cf:deploy": "vite build && wrangler deploy"
   },
   "dependencies": {
     "express": "^4.21.2",
@@ -21,6 +23,7 @@
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
     "concurrently": "^9.1.0",
-    "vite": "^5.4.11"
+    "vite": "^5.4.11",
+    "wrangler": "^4.170.0"
   }
 }

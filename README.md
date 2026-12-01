@@ -31,13 +31,17 @@ Open http://localhost:5173. Demo data (a fictional HVAC company) loads on first 
 
 ## Sending real email
 
-Locally the app runs in **dev mode**: emails go to the **Outbox** page instead of being delivered. Add SMTP settings to a `.env` file (see `.env.example`) to send from your own machine.
+Locally the app runs in **dev mode**: emails go to the **Outbox** page instead of being delivered. Put an email API key (`RESEND_API_KEY`, `SENDGRID_API_KEY` or `POSTMARK_SERVER_TOKEN`) or SMTP settings in a `.env` file to send from your own machine.
 
 ## Hosting it
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/vlad907/Hannahscrm)
+The app deploys to **Cloudflare's free tier** (a Worker plus a Durable Object with its own SQLite database):
 
-See **[DEPLOY.md](DEPLOY.md)** for the full walkthrough: choosing an email service, the one-click Render deploy, and running the Docker image anywhere else. The hosted app is protected by a password (`ADMIN_PASSWORD`) and keeps its database on a persistent disk.
+```bash
+npm run cf:deploy
+```
+
+It also runs as a regular Node server anywhere Docker runs. See **[DEPLOY.md](DEPLOY.md)** for both, including choosing an email service. The hosted app is protected by a password (`ADMIN_PASSWORD`).
 
 ## GitHub Pages demo
 
@@ -50,7 +54,8 @@ npm run deploy:pages
 ## Structure
 
 ```
-server/   Express API, SQLite, sending, tracking, campaign scheduler, automation engine
+server/   platform-neutral backend: routes, auth, send queue, automation engine (+ the Node entry point)
+worker/   Cloudflare entry point: Worker + Durable Object running the same backend
 shared/   personalization tags, segment + automation rules, email renderer, templates (used by server + UI)
 src/      React UI (Vite)
 ```
