@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../api.js';
 import { Icon, Field } from '../components/ui.jsx';
 import { TokenField } from '../components/Personalize.jsx';
+import { AiRewrite, AiHtml, AiWriteEmail } from '../components/Ai.jsx';
 import { newBlock, uid } from '../../shared/templates.js';
 import { contactVars } from '../../shared/personalize.js';
 
@@ -12,18 +13,20 @@ const PALETTE = [
   ['coupon', 'Coupon / offer', '%'],
   ['review', 'Review stars', '★'],
   ['image', 'Image', '▣'],
+  ['html', 'HTML snippet', '</>'],
   ['divider', 'Divider', '—'],
   ['spacer', 'Spacer', '↕'],
   ['header', 'Logo header', '⌂'],
 ];
 const LABEL = Object.fromEntries(PALETTE.map(([k, l]) => [k, l]));
 
-export default function EmailDesigner({ campaign, contacts, settings, previewId, setPreviewId, onChange, onClose }) {
+export default function EmailDesigner({ campaign, contacts, settings, previewId, setPreviewId, onChange, onMeta, audience, onClose }) {
   const [blocks, setBlocks] = useState(campaign.blocks);
   const [selected, setSelected] = useState(campaign.blocks[1]?.id ?? campaign.blocks[0]?.id);
   const [device, setDevice] = useState('desktop');
   const [html, setHtml] = useState('');
   const [subject, setSubject] = useState('');
+  const [writing, setWriting] = useState(false);
 
   const contact = contacts.find((x) => x.id === previewId) || {};
   const vars = useMemo(() => contactVars(contact, settings), [contact, settings]);
@@ -68,7 +71,7 @@ export default function EmailDesigner({ campaign, contacts, settings, previewId,
   }, [blocks, previewId]);
 
   useEffect(() => {
-    const k = (e) => e.key === 'Escape' && onClose();
+    const k = (e) => e.key === 'Escape' && !document.querySelector('.modal-backdrop') && onClose();
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   }, []);
@@ -81,6 +84,7 @@ export default function EmailDesigner({ campaign, contacts, settings, previewId,
         </div>
         <div className="row gap">
           <span className="muted small">Changes save automatically</span>
+          <button className="btn ai-btn" onClick={() => setWriting(true)}><span className="spark">✨</span> Write with AI</button>
           <button className="btn primary" onClick={onClose}>Done</button>
         </div>
       </div>
@@ -113,7 +117,7 @@ export default function EmailDesigner({ campaign, contacts, settings, previewId,
                 </div>
                 {selected === b.id && (
                   <div className="block-card-body">
-                    <BlockFields b={b} set={(p) => patch(b.id, p)} vars={vars} />
+                    <BlockFields b={b} set={(p) => patch(b.id, p)} vars={vars} settings={settings} />
                   </div>
                 )}
               </div>
@@ -142,16 +146,30 @@ export default function EmailDesigner({ campaign, contacts, settings, previewId,
             <span className="muted">Subject:</span> <b>{subject || '(no subject)'}</b>
           </div>
           <div className={'preview-frame ' + device}>
-            <iframe title="Email preview" srcDoc={html} />
+            <iframe sandbox="allow-popups allow-popups-to-escape-sandbox" title="Email preview" srcDoc={html} />
           </div>
         </div>
       </div>
+      {writing && (
+        <AiWriteEmail
+          source={{ ...campaign, blocks }}
+          settings={settings}
+          audience={audience}
+          onClose={() => setWriting(false)}
+          onApply={(draft) => {
+            commit(draft.blocks);
+            setSelected(draft.blocks[1]?.id);
+            onMeta?.({ subject: draft.subject, preview_text: draft.preview_text });
+            setWriting(false);
+          }}
+        />
+      )}
     </div>
   );
 }
 
 function snippet(b) {
-  const t = b.text || b.label || b.title || b.prompt || b.src || '';
+  const t = b.text || b.label || b.title || b.prompt || b.src || (b.html || '').replace(/<[^>]+>/g, ' ') || '';
   return String(t).replace(/\n/g, ' ').slice(0, 60);
 }
 
@@ -165,12 +183,13 @@ function AlignPicker({ value, onChange }) {
   );
 }
 
-function BlockFields({ b, set, vars }) {
+function BlockFields({ b, set, vars, settings }) {
   switch (b.type) {
     case 'heading':
       return (
         <>
           <Field label="Heading"><TokenField value={b.text} onChange={(v) => set({ text: v })} vars={vars} autoFocus /></Field>
+          <AiRewrite kind="heading" text={b.text} onDone={(text) => set({ text })} />
           <div className="row gap"><AlignPicker value={b.align} onChange={(align) => set({ align })} />
             <div className="seg-control">
               {['large', 'small'].map((s) => <button key={s} className={(b.size || 'large') === s ? 'active' : ''} onClick={() => set({ size: s })}>{s}</button>)}
@@ -184,7 +203,20 @@ function BlockFields({ b, set, vars }) {
           <Field label="Text" hint="**bold**  ·  [link text](https://yoursite.com)  ·  blank line for a new paragraph">
             <TokenField multiline rows={6} value={b.text} onChange={(v) => set({ text: v })} vars={vars} autoFocus />
           </Field>
+          <AiRewrite kind="text" text={b.text} onDone={(text) => set({ text })} />
           <AlignPicker value={b.align} onChange={(align) => set({ align })} />
+        </>
+      );
+    case 'html':
+      return (
+        <>
+          <Field label="HTML" hint="Paste a snippet, or a complete email exported from another tool. Merge tags work, links are tracked, scripts are removed. Use {{unsubscribe_url}} to place your own unsubscribe link.">
+            <TokenField multiline rows={10} value={b.html} onChange={(v) => set({ html: v })} vars={vars} />
+          </Field>
+          <AiHtml brandColor={settings?.brand_color} onDone={(html) => set({ html })} />
+          <label className="row gap small" style={{ marginTop: 10 }}>
+            <input type="checkbox" checked={!!b.no_padding} onChange={(e) => set({ no_padding: e.target.checked })} /> Full width (no side padding)
+          </label>
         </>
       );
     case 'button':

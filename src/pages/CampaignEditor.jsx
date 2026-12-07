@@ -3,6 +3,7 @@ import { api, go, toast } from '../api.js';
 import { Loading, Icon, StatusBadge, Modal, Field, Toggle } from '../components/ui.jsx';
 import { TokenField, TokenText } from '../components/Personalize.jsx';
 import TemplatePicker from '../components/TemplatePicker.jsx';
+import { AiSubjects } from '../components/Ai.jsx';
 import EmailDesigner from './EmailDesigner.jsx';
 import { contactVars, merge, slugify, unknownTokens } from '../../shared/personalize.js';
 
@@ -184,6 +185,12 @@ export default function CampaignEditor({ id }) {
         <Field label="Subject line">
           <TokenField value={c.subject} onChange={(v) => update({ subject: v })} vars={vars} placeholder="e.g. {{first_name|Hi}}, your AC tune-up is due" />
         </Field>
+        <AiSubjects
+          source={c}
+          audience={c.segment_id ? segName(c.segment_id) : 'all customers'}
+          onUse={(o) => update({ subject: o.subject, preview_text: o.preview_text })}
+          onUseB={c.subject?.trim() ? (o) => update({ ab_enabled: true, subject_b: o.subject }) : null}
+        />
         <div className="ab-box">
           <Toggle checked={c.ab_enabled} onChange={(v) => update({ ab_enabled: v })} label="A/B test the subject line" />
           {c.ab_enabled && (
@@ -218,7 +225,7 @@ export default function CampaignEditor({ id }) {
       <Section ctx={sectionCtx} k="content" title="Email content" summary={c.blocks.length ? `${c.blocks.length} blocks · personalized for each customer` : 'Design the content for your email'}>
         <div className="content-step">
           <div className="thumb">
-            {previewHtml ? <iframe title="preview" srcDoc={previewHtml} /> : <div className="thumb-empty">No content yet</div>}
+            {previewHtml ? <iframe sandbox="allow-popups allow-popups-to-escape-sandbox" title="preview" srcDoc={previewHtml} /> : <div className="thumb-empty">No content yet</div>}
           </div>
           <div className="content-actions">
             <p className="muted">Drag-free block editor: headings, text, buttons, coupons, review stars and more. Personalize any text with customer info.</p>
@@ -271,6 +278,8 @@ export default function CampaignEditor({ id }) {
           previewId={previewId}
           setPreviewId={setPreviewId}
           onChange={(blocks) => update({ blocks })}
+          onMeta={(m) => update(m)}
+          audience={c.segment_id ? segName(c.segment_id) : 'all customers'}
           onClose={() => setModal(null)}
         />
       )}

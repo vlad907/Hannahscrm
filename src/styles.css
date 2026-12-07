@@ -335,6 +335,32 @@ textarea { resize: vertical; line-height: 1.5; }
 .ab-label { font-weight: 700; font-size: 12.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
 .ab-subject { font-weight: 600; margin: 6px 0 12px; line-height: 1.6; }
 
+/* AI */
+.spark { font-size: 13px; }
+.ai-btn { border-color: #c4b5fd; background: #f5f3ff; color: #5b21b6; }
+.ai-btn:hover { background: #ede9fe; border-color: #a78bfa; }
+.ai-subjects { margin: -4px 0 14px; }
+.ai-options { margin-top: 10px; border: 1px solid #ddd6fe; border-radius: 10px; padding: 6px 12px 8px; background: #faf8ff; }
+.ai-option { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid #ede9fe; }
+.ai-option-subject { font-weight: 600; line-height: 1.6; }
+.ai-option-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.ai-rewrite { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: -6px 0 12px; }
+.chip-btn { font: inherit; font-size: 12px; font-weight: 600; border: 1px solid #ddd6fe; background: #f5f3ff; color: #5b21b6; border-radius: 99px; padding: 3px 10px; cursor: pointer; }
+.chip-btn:hover:not(:disabled) { background: #ede9fe; }
+.chip-btn:disabled { opacity: .5; cursor: wait; }
+.ai-custom { flex: 1; min-width: 150px; padding: 4px 9px; font-size: 12px; }
+.ai-html { display: flex; gap: 6px; margin-top: -6px; }
+.ai-html input { flex: 1; font-size: 12.5px; padding: 7px 9px; }
+.ai-ideas { display: flex; flex-direction: column; align-items: flex-start; margin-top: 10px; }
+.ai-draft-block { padding: 6px 0; line-height: 1.6; white-space: pre-wrap; }
+.ai-draft-block.heading { font-size: 18px; font-weight: 700; }
+.ai-draft-block.button { display: inline-block; background: var(--brand); color: #fff; border-radius: 6px; padding: 6px 14px; font-weight: 600; margin: 6px 0; }
+.ai-draft-block.button .chip { background: rgba(255,255,255,.2); color: #fff; border-color: transparent; }
+.ai-draft-block.coupon { border: 2px dashed var(--brand); border-radius: 8px; padding: 10px 12px; margin: 6px 0; font-weight: 600; }
+.ai-draft-block hr { border: 0; border-top: 1px solid var(--line); }
+.token-input.multi textarea { font-family: inherit; }
+.block-card-body textarea[rows='10'] { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+
 /* first run */
 .get-started { border-color: #99d5ce; background: linear-gradient(180deg, #f0fdfa, #fff); }
 .get-started ol { margin: 0; padding-left: 20px; line-height: 2.1; }

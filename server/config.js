@@ -16,6 +16,8 @@ export const config = {
   deliver: null,
   verify: null, // async () => void, throws if the email provider is misconfigured
 
+  ai: { enabled: false, apiKey: '' }, // Claude API for AI writing; an empty apiKey lets the SDK use the environment
+
   storeHtml: true, // keep each rendered email in the database (off where storage is metered)
   batchSize: 25, // emails per queue run
   sendDelayMs: 0, // pause between emails, for providers with per-second limits

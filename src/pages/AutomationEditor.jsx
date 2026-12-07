@@ -3,6 +3,7 @@ import { api, go, pct, fmtDateTime, toast, IS_DEMO } from '../api.js';
 import { Loading, Icon, Modal, Field } from '../components/ui.jsx';
 import { TokenField } from '../components/Personalize.jsx';
 import EmailDesigner from './EmailDesigner.jsx';
+import { AiSubjects } from '../components/Ai.jsx';
 import { contactVars, merge, formatDate } from '../../shared/personalize.js';
 import { TRIGGERS, describeTrigger } from '../../shared/automations.js';
 
@@ -127,6 +128,7 @@ export default function AutomationEditor({ id }) {
             <Field label="Preview text">
               <TokenField value={a.preview_text} onChange={(v) => update({ preview_text: v })} vars={vars} />
             </Field>
+            <AiSubjects source={a} audience={a.segment || 'all customers'} onUse={(o) => update({ subject: o.subject, preview_text: o.preview_text })} />
             <div className="muted small">
               {previewContact.first_name || 'This customer'} would see: <b style={{ color: 'var(--text)' }}>{merge(a.subject, vars) || '(no subject)'}</b>
             </div>
@@ -135,7 +137,7 @@ export default function AutomationEditor({ id }) {
           <div className="card">
             <h3>Email content</h3>
             <div className="content-step">
-              <div className="thumb">{previewHtml ? <iframe title="preview" srcDoc={previewHtml} /> : <div className="thumb-empty">No content yet</div>}</div>
+              <div className="thumb">{previewHtml ? <iframe sandbox="allow-popups allow-popups-to-escape-sandbox" title="preview" srcDoc={previewHtml} /> : <div className="thumb-empty">No content yet</div>}</div>
               <div className="content-actions">
                 <p className="muted">Personalized for each customer with their name, equipment, technician and last service date.</p>
                 <button className="btn primary" onClick={() => setModal('designer')}>Edit design</button>
@@ -213,7 +215,7 @@ export default function AutomationEditor({ id }) {
       </div>
 
       {modal === 'designer' && (
-        <EmailDesigner campaign={a} contacts={contacts} settings={settings} previewId={previewId} setPreviewId={setPreviewId} onChange={(blocks) => update({ blocks })} onClose={() => setModal(null)} />
+        <EmailDesigner campaign={a} contacts={contacts} settings={settings} previewId={previewId} setPreviewId={setPreviewId} onChange={(blocks) => update({ blocks })} onMeta={(m) => update(m)} audience={a.segment || 'all customers'} onClose={() => setModal(null)} />
       )}
       {modal === 'activate' && <ActivateModal a={a} onClose={() => setModal(null)} onDone={(fresh) => { setA(fresh); setModal(null); }} />}
       {modal === 'test' && <TestModal a={a} contacts={contacts} previewId={previewId} onClose={() => setModal(null)} />}

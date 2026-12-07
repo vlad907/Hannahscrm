@@ -52,6 +52,16 @@ docker run -d -p 3001:3001 -v hannah-data:/data \
 - Run **one instance only**: the database is a single file and the scheduler runs in-process.
 - SMTP also works here: set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` instead of an API key.
 
+## AI writing (optional)
+
+The ✨ buttons (subject ideas, "Write with AI", rewrite, HTML snippet generation) call Claude through the Anthropic API. They stay off until you add a key from https://console.anthropic.com:
+
+```bash
+npx wrangler secret put ANTHROPIC_API_KEY     # Cloudflare
+```
+
+On the Node server, put `ANTHROPIC_API_KEY=...` in `.env` instead. Usage is billed by Anthropic to that key, per request. Only the email's text and your business details (name, phone, address, website) are sent; contact records are not.
+
 ## Settings reference
 
 | Setting | Required | What it does |
@@ -59,6 +69,7 @@ docker run -d -p 3001:3001 -v hannah-data:/data \
 | `ADMIN_PASSWORD` | yes | Sign-in password. Without it the hosted app stays locked (Node refuses to start in production). |
 | `RESEND_API_KEY` / `SENDGRID_API_KEY` / `POSTMARK_SERVER_TOKEN` | to send email | Without one, emails are only saved to the Outbox. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE` | Node only, optional | Send through any SMTP server instead. |
+| `ANTHROPIC_API_KEY` | for AI writing | Turns on the ✨ AI buttons. |
 | `PUBLIC_URL` | for custom domains | Public address used in tracking and unsubscribe links. |
 | `SEED_DEMO` | no | Set to `1` to load the sample HVAC company into an empty database. |
 | `DATA_DIR` | Node only | Database folder. Defaults to `/data` in Docker. |

@@ -59,6 +59,7 @@ export class Account extends DurableObject {
       deliver: email?.deliver ?? null,
       verify: email?.verify ?? null,
       sendDelayMs: email?.sendDelayMs ?? 0,
+      ai: { enabled: !!env.ANTHROPIC_API_KEY, apiKey: env.ANTHROPIC_API_KEY || '' },
       storeHtml: false, // storage is metered: emails are re-rendered on demand instead
       batchSize: 40, // one outbound call per email, under the 50-per-run limit of the free plan
     });

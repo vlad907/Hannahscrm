@@ -11,6 +11,8 @@ Email marketing built for **home-service businesses**: HVAC, plumbing, electrica
 - **Automations**: emails that send themselves from service history, e.g. a review request 3 days after every job or a maintenance reminder 11 months after the last visit. Each customer gets one email per visit; turning one on never emails old customers by surprise (optional 30-day catch-up). Five recipes included.
 - **A/B subject testing**: split the audience 50/50 between two subject lines and compare opens and clicks in the report.
 - **Customer email history**: every email a contact received, and whether they opened or clicked.
+- **Bring your own HTML**: drop an HTML snippet block into any email, or paste a complete email exported from another tool. Merge tags, UTM tags, click tracking and the unsubscribe link still apply; scripts are stripped.
+- **AI writing (Claude)**: subject line ideas, whole-email drafts from a one-line brief, one-click rewrites, and HTML snippet generation. Optional: needs an Anthropic API key.
 - **Built-in UTM tracker**: adds `utm_source / utm_medium / utm_campaign / utm_content` to every link, so Google Analytics or your booking tool can credit bookings to the email.
 - **Open & click tracking** with a per-campaign report: open rate, click rate, click-to-open, link clicks, and per-recipient activity.
 - **Segments built on service history**, e.g. "no service in 6+ months", "serviced in the last 7 days" (review requests), "non-members with HVAC equipment".

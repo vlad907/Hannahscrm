@@ -6,6 +6,7 @@ import { config } from './config.js';
 import { renderEmail, utmFor, signUrl, esc } from './render.js';
 import { enqueueCampaign, sendTest, resolveAudience, runAutomations, automationSentKeys, renderStored } from './mailer.js';
 import { mountAuth } from './auth.js';
+import { runAi } from './ai.js';
 import { contactVars, merge, slugify, TOKENS } from '../shared/personalize.js';
 import { CONTACT_FIELDS, matchesSegment } from '../shared/segments.js';
 import { upcomingContacts, catchUpCount, ymd } from '../shared/automations.js';
@@ -27,7 +28,13 @@ export function registerRoutes(app) {
   // ---------- meta / settings ----------
   app.get('/api/meta', wrap((req, res) => {
     const s = getSettings();
-    res.json({ mode: config.mode, provider: config.provider, tokens: TOKENS, public_url: publicUrl(s) });
+    res.json({ mode: config.mode, provider: config.provider, ai: !!config.ai?.enabled, tokens: TOKENS, public_url: publicUrl(s) });
+  }));
+
+  // AI writing help (subject ideas, whole emails, rewrites, HTML snippets)
+  app.post('/api/ai', wrap(async (req, res) => {
+    const { action, ...input } = req.body || {};
+    res.json(await runAi(action, input));
   }));
 
   app.post('/api/email/verify', wrap(async (req, res) => {

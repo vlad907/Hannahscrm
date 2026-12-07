@@ -47,7 +47,7 @@ export default function Outbox({ mode }) {
       {view && (
         <Modal title={view.subject} onClose={() => setView(null)} wide>
           <div className="muted small" style={{ marginBottom: 8 }}>To: {view.email}{view.error ? ` · Error: ${view.error}` : ''}</div>
-          <iframe className="outbox-frame" title="email" srcDoc={view.html} />
+          <iframe sandbox="allow-popups allow-popups-to-escape-sandbox" className="outbox-frame" title="email" srcDoc={view.html} />
         </Modal>
       )}
     </div>

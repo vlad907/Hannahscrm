@@ -42,6 +42,7 @@ function makeHref(raw, ctx) {
     if (/^[\w-]+(\.[\w-]+)+(\/.*)?$/.test(url)) url = 'https://' + url;
     else return url;
   }
+  if (ctx.unsub && url === ctx.unsub) return url; // the unsubscribe link is never tagged or tracked
   if (ctx.utm) url = addUtm(url, ctx.utm);
   if (ctx.track && ctx.sendId && ctx.sign) {
     url = `${ctx.publicUrl}/t/c/${ctx.sendId}?u=${encodeURIComponent(url)}&s=${ctx.sign(url)}`;
@@ -68,6 +69,21 @@ function inlineText(text, ctx) {
   out.push(fmt(src.slice(last)));
   return out.join('');
 }
+
+// Raw HTML supplied by the user (an "HTML snippet" block or a whole pasted email).
+// Merge tags still work, links still get UTM tags + click tracking, and scripts are removed
+// (email clients drop them anyway, and they must never run in the in-app preview).
+export function processHtml(html, ctx) {
+  const unescape = (s) => s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+  const cleaned = String(html ?? '')
+    .replace(/<script\b[\s\S]*?<\/script\s*>/gi, '')
+    .replace(/<script\b[^>]*>/gi, '')
+    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+  const linked = cleaned.replace(/(<a\b[^>]*?\shref\s*=\s*)(["'])([\s\S]*?)\2/gi, (_, pre, q, url) => `${pre}"${esc(makeHref(unescape(url), ctx))}"`);
+  return merge(linked, ctx.vars, { escapeValues: esc });
+}
+
+const isFullDocument = (html) => /<body[\s>]/i.test(html || '') || /<html[\s>]/i.test(html || '');
 
 const row = (inner, pad = '12px 32px') => `<tr><td style="padding:${pad}">${inner}</td></tr>`;
 
@@ -117,6 +133,8 @@ function renderBlock(b, ctx, s) {
       const stars = Array.from({ length: 5 }, () => `<a href="${href}" style="text-decoration:none;font-size:34px;color:#f59e0b;padding:0 3px">&#9733;</a>`).join('');
       return row(`<div style="text-align:center;font-family:${FONT}"><div style="font-size:17px;font-weight:600;color:#0f172a;margin-bottom:8px">${inlineText(b.prompt || 'How did we do?', ctx)}</div><div>${stars}</div><div style="font-size:13px;color:#64748b;margin-top:6px">Tap a star to leave a review</div></div>`);
     }
+    case 'html':
+      return row(processHtml(b.html, ctx), b.no_padding ? '0' : '12px 32px');
     case 'divider':
       return row(`<div style="border-top:1px solid #e2e8f0;font-size:0;line-height:0">&nbsp;</div>`, '8px 32px');
     case 'spacer': {
@@ -130,9 +148,9 @@ function renderBlock(b, ctx, s) {
 
 export function renderEmail({ blocks = [], settings = {}, vars = {}, previewText = '', utm = null, track = false, sendId = null, publicUrl = '', sign = null }) {
   const color = settings.brand_color || '#0f766e';
-  const ctx = { vars, utm, track, sendId, publicUrl, sign, color };
-  const rows = blocks.map((b) => renderBlock(b, ctx, settings)).join('\n');
   const unsub = sendId ? `${publicUrl}/u/${sendId}` : '#';
+  vars = { ...vars, unsubscribe_url: unsub };
+  const ctx = { vars, utm, track, sendId, publicUrl, sign, color, unsub };
   const preheader = esc(merge(previewText, vars));
   const pixel = track && sendId ? `<img src="${publicUrl}/t/o/${sendId}.gif" width="1" height="1" alt="" style="display:block;border:0;width:1px;height:1px">` : '';
   const website = settings.website_url ? ` &middot; <a href="${esc(makeHref(settings.website_url, ctx))}" style="color:#64748b">${esc(settings.website_url.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</a>` : '';
@@ -144,6 +162,21 @@ export function renderEmail({ blocks = [], settings = {}, vars = {}, previewText
       You're receiving this because you're a customer of ${esc(settings.company_name || 'ours')}.<br>
       <a href="${unsub}" style="color:#64748b;text-decoration:underline">Unsubscribe</a>
     </td></tr>`;
+
+  // A single HTML block holding a complete document (e.g. exported from another email tool)
+  // is sent as-is rather than wrapped in our layout. We only add what every marketing email
+  // must have: the unsubscribe footer (unless the HTML places {{unsubscribe_url}} itself) and the open pixel.
+  if (blocks.length === 1 && blocks[0].type === 'html' && isFullDocument(blocks[0].html)) {
+    const own = /\{\{\s*unsubscribe_url\s*\}\}/i.test(blocks[0].html);
+    const legal = own ? '' : `<div style="padding:24px 16px;font-family:${FONT};font-size:12px;line-height:1.6;color:#64748b;text-align:center">
+      ${esc(settings.company_name || '')}${settings.company_address ? ' &middot; ' + esc(settings.company_address) : ''}<br>
+      <a href="${unsub}" style="color:#64748b;text-decoration:underline">Unsubscribe</a></div>`;
+    const doc = processHtml(blocks[0].html, ctx);
+    const tail = legal + pixel;
+    return /<\/body\s*>/i.test(doc) ? doc.replace(/<\/body\s*>/i, `${tail}</body>`) : doc + tail;
+  }
+
+  const rows = blocks.map((b) => renderBlock(b, ctx, settings)).join('\n');
 
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title></title></head>
 <body style="margin:0;padding:0;background:#eef2f6">

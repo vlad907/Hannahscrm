@@ -49,6 +49,20 @@ export default function Settings({ meta }) {
         </Field>
       </div>
       <div className="card">
+        <h3>AI writing</h3>
+        {meta?.mode === 'demo' ? (
+          <p className="muted">AI writing is switched off in this demo. It works in the hosted app once a Claude API key is added.</p>
+        ) : meta?.ai ? (
+          <p>✅ Connected to Claude. Look for the ✨ buttons: subject line ideas, "Write with AI" in the email designer, rewrite on any text block, and HTML snippet generation.</p>
+        ) : (
+          <>
+            <p className="muted">Not connected. Add a Claude API key (from console.anthropic.com) to get subject line ideas, whole-email drafts, rewrites and HTML snippets. On Cloudflare, run this in the project folder:</p>
+            <pre className="code">npx wrangler secret put ANTHROPIC_API_KEY</pre>
+            <p className="muted small">AI use is billed by Anthropic per request to that key. Your customer list is never sent: only the email text and your business details are.</p>
+          </>
+        )}
+      </div>
+      <div className="card">
         <h3>Email delivery</h3>
         {meta?.mode === 'demo' ? (
           <p className="muted">This is the hosted demo, so it can't send email. Run the app yourself (see the README on GitHub) and add SMTP settings to send for real.</p>

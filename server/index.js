@@ -46,6 +46,7 @@ setConfig({
   deliver: email?.deliver ?? null,
   verify: email?.verify ?? null,
   sendDelayMs: email?.sendDelayMs ?? 0,
+  ai: { enabled: !!(env.ANTHROPIC_API_KEY || env.ANTHROPIC_AUTH_TOKEN), apiKey: '' },
   kick: () => void drain(),
   flush: drain,
 });

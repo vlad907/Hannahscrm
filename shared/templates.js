@@ -102,6 +102,18 @@ const T = [
     ],
   },
   {
+    id: 'html',
+    name: 'Paste your own HTML',
+    emoji: '🧩',
+    description: 'Bring an email from another tool, or hand-code it. Merge tags and tracking still work.',
+    subject: '',
+    preview_text: '',
+    blocks: [
+      { type: 'header', show_phone: true },
+      { type: 'html', html: '<h2 style="margin:0 0 8px;font-family:Arial,sans-serif;color:#0f172a">Hi {{first_name|there}},</h2>\n<p style="margin:0;font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#334155">Paste or write your HTML here. <a href="{{booking_url}}">Links</a> are tracked automatically.</p>' },
+    ],
+  },
+  {
     id: 'blank',
     name: 'Start from scratch',
     emoji: '✏️',
@@ -172,6 +184,7 @@ export const BLOCK_DEFAULTS = {
   image: { src: '', alt: '', url: '' },
   coupon: { eyebrow: 'Exclusive offer', title: '$25 OFF your next service', code: 'SAVE25', note: 'Expires in 30 days.' },
   review: { prompt: 'How did we do?', url: '{{review_url}}' },
+  html: { html: '<p style="margin:0;font-family:Arial,sans-serif;font-size:16px;color:#334155">Your HTML here. Merge tags like {{first_name|there}} work.</p>', no_padding: false },
   divider: {},
   spacer: { height: 24 },
   header: { show_phone: true },

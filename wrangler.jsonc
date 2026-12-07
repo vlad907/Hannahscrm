@@ -28,5 +28,6 @@
   // Secrets (set with `npx wrangler secret put NAME`, never in this file):
   //   ADMIN_PASSWORD        required: the sign-in password
   //   RESEND_API_KEY        or SENDGRID_API_KEY, or POSTMARK_SERVER_TOKEN: your email provider
+  //   ANTHROPIC_API_KEY     optional: turns on the AI writing buttons
   // Optional vars: PUBLIC_URL (custom domain for tracking links), SEED_DEMO=1 (sample data)
 }

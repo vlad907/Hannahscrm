@@ -121,7 +121,7 @@ export default function CampaignReport({ id }) {
       {view && (
         <Modal title={view.subject} onClose={() => setView(null)} wide>
           <div className="muted small" style={{ marginBottom: 8 }}>To: {view.email}</div>
-          <iframe className="outbox-frame" title="email" srcDoc={view.html} />
+          <iframe sandbox="allow-popups allow-popups-to-escape-sandbox" className="outbox-frame" title="email" srcDoc={view.html} />
         </Modal>
       )}
     </div>

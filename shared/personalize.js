@@ -20,6 +20,7 @@ export const TOKENS = [
   { key: 'booking_url', label: 'Online booking link', group: 'Your business', fallback: '' },
   { key: 'website_url', label: 'Website', group: 'Your business', fallback: '' },
   { key: 'review_url', label: 'Review link (Google, Yelp...)', group: 'Your business', fallback: '' },
+  { key: 'unsubscribe_url', label: 'Unsubscribe link (for custom HTML)', group: 'Your business', fallback: '' },
 ];
 
 const KNOWN = new Set(TOKENS.map((t) => t.key));

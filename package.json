@@ -14,11 +14,13 @@
     "cf:deploy": "vite build && wrangler deploy"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
     "express": "^4.21.2",
     "nodemailer": "^6.9.16",
     "papaparse": "^5.4.1",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",

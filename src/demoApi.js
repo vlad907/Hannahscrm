@@ -430,6 +430,8 @@ const routes = [
     return { mode: 'dev' };
   }],
 
+  ['POST', /^\/ai$/, () => { throw fail(400, 'AI writing needs the hosted app with a Claude API key. It is switched off in this demo.'); }],
+
   ['GET', /^\/sends$/, () => [...db.sends].reverse().slice(0, 300).map((s) => ({ ...s, html: undefined, campaign: (byId(db.campaigns, s.campaign_id) || byId(db.automations, s.automation_id))?.name }))],
   ['GET', /^\/sends\/([\w-]+)$/, (_, __, [id]) => {
     const s = db.sends.find((x) => x.id === id);
